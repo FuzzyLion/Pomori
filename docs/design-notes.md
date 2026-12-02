@@ -92,6 +92,10 @@ The app asks for notification permission on the first Start, since nothing needs
 
 While a step runs or is paused, the session also shows on the Lock Screen and in the Dynamic Island. The card has the same vessel as Focus, in the phase's outline and color, next to the phase, the round and a Didot countdown. A paused step says Paused. The compact island only fits a small vessel and the countdown, so a pause there is just a countdown that stops. I tried a pause symbol next to it, but that's the symbol the Pause button shows while time is running, so next to a stopped countdown it said the opposite.
 
+| Lock Screen | Dynamic Island, paused |
+| :---: | :---: |
+| <img src="screenshots/live-activity-lock-screen.png" alt="Lock Screen card for a running Focus step, with the amber vessel half full, 9:32 left, and Pause and Skip buttons" width="360"> | <img src="screenshots/live-activity-expanded-paused.png" alt="Expanded Dynamic Island for a paused short break, labeled Short Break · Paused, with Resume and Skip buttons" width="360"> |
+
 A Live Activity can't run the shader, so the card's liquid has no waves, bending or glints. The countdown and the liquid still keep moving while the app is suspended, because iOS draws both from the step's start and end.
 
 The buttons run in the app, which stays the only owner of the session. Before it applies a tap, it catches up on any step that ended while it was suspended.
@@ -106,6 +110,10 @@ A tap plays no sound or haptic. At first each tap took about two seconds, becaus
 While the app is suspended, it can't run when a step ends, so the card can't change phase by itself. The notification still marks the change. The card also carries the next step, and iOS switches to it once it marks the card as out of date at the end of the step. iOS doesn't promise when that happens. In the simulator it waited at least two minutes after the card's last update, so a 30-second test step sat at 0:00 for about a minute and a half. The card only knows one step ahead. When that step ends too, it stays at 0:00 until I open the app or tap a button.
 
 If the session ends while I'm away, because the long break ran out or I skipped it from the card, the card stays and shows the summary. It reads like the one on Focus, with Session complete, the focus blocks and the total under FOCUSED, and the vessel sits just below the rim if I hit the plan. In the compact island it sits next to a checkmark. Opening the app ends the card, because the summary is there. A session I finish in the app ends it right away. If I swipe the card away, it stays gone until the app restarts or a new session begins.
+
+| Lock Screen | Compact island |
+| :---: | :---: |
+| <img src="screenshots/live-activity-lock-screen-complete.png" alt="Lock Screen card after the session ended, reading Session complete, 4 of 4 focus blocks, and FOCUSED 1h 40m beside a nearly full jade vessel" width="360"> | <img src="screenshots/live-activity-compact-complete.png" alt="Compact Dynamic Island with the jade long-break vessel and a checkmark" width="149"> |
 
 ## Settings
 

@@ -11,7 +11,11 @@ AI agents wrote the code. I do the UI design and the review, and many of the ide
 | <img src="docs/screenshots/focus-light.png" alt="Light Focus page with a paused 12:30 countdown in an amber glass vessel" width="250"> | <img src="docs/screenshots/productivity-light.png" alt="Light Productivity page with all-time focus totals and a stacked Rhythm chart" width="250"> | <img src="docs/screenshots/settings-light.png" alt="Light Settings page with session rhythm and alert preferences" width="250"> |
 | <img src="docs/screenshots/focus-dark.png" alt="Dark Focus page with the same paused countdown" width="250"> | <img src="docs/screenshots/productivity-dark.png" alt="Dark Productivity page with the same generated history" width="250"> | <img src="docs/screenshots/settings-dark.png" alt="Dark Settings page with the same preferences" width="250"> |
 
-Simulator captures on an iPhone 18 Pro with iOS 27.2. The charts show generated test data. More states and the capture commands are in the [full gallery](docs/screenshots/README.md).
+| Lock Screen | Dynamic Island |
+| :---: | :---: |
+| <img src="docs/screenshots/live-activity-lock-screen.png" alt="Lock Screen card for a running Focus step in round 2 of 4, with 9:32 left and Pause and Skip buttons" width="360"> | <img src="docs/screenshots/live-activity-expanded-paused.png" alt="Expanded Dynamic Island for a paused short break in round 1 of 4, with Resume and Skip buttons" width="360"> |
+
+Simulator captures on an iPhone 18 Pro with iOS 27.2. The Live Activity images are cropped to the card and the island. The charts show generated test data. More states and the capture commands are in the [full gallery](docs/screenshots/README.md).
 
 ## What I focused on
 
