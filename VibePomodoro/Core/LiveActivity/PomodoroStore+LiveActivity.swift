@@ -12,8 +12,14 @@ extension PomodoroStore: PomodoroLiveActivityCommandHandling {
         isRunningUnitTests ? NoopLiveActivityCoordinator() : LiveActivityCoordinator()
     }
 
+    /// A finished session keeps its card, with the summary, only while the app isn't in front.
+    /// Opening the app shows the summary there, so the card ends.
     func syncLiveActivity() {
-        liveActivityCoordinator.sync(session: activeSession, now: .now)
+        liveActivityCoordinator.sync(
+            session: activeSession,
+            now: .now,
+            showsCompletion: currentScenePhase != .active
+        )
     }
 
     /// Runs in the app's process for a Live Activity control, also when iOS had to launch the app in

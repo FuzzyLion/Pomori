@@ -23,6 +23,12 @@ nonisolated struct PomodoroActivityAttributes: ActivityAttributes {
         var pausedRemaining: TimeInterval?
         /// The step after the current one, if the session has one.
         var next: NextStep?
+        /// The session has ended. The card shows `summary` instead of a step.
+        var isComplete: Bool = false
+        /// What the session recorded. It also comes with the final step: that step is a long break,
+        /// so the focus total no longer changes, and a card that goes stale at its end can show the
+        /// summary before the app has run.
+        var summary: SessionSummary?
 
         /// The current step's interval while it runs. It starts at the end minus the planned length,
         /// so the vessel's fill matches the elapsed share after pauses too.
@@ -53,6 +59,16 @@ nonisolated struct PomodoroActivityAttributes: ActivityAttributes {
         var phase: PomodoroActivityPhase
         var roundNumber: Int
         var duration: TimeInterval
+    }
+
+    /// A finished session's summary, as on Focus and in the session-complete notification.
+    nonisolated struct SessionSummary: Codable, Hashable, Sendable {
+        /// The recorded focus time.
+        var focusTime: TimeInterval
+        /// Focus blocks that ran their full planned length.
+        var completedFocusBlocks: Int
+        /// The recorded focus as a share of the planned focus, from 0 to 1.
+        var focusShare: Double
     }
 }
 

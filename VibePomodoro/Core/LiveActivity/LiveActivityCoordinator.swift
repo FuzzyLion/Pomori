@@ -6,8 +6,9 @@ import os
 /// store state: it never owns timing or transitions.
 @MainActor
 protocol PomodoroLiveActivityCoordinating: AnyObject {
-    /// Starts, updates, or ends the Live Activity to match the session.
-    func sync(session: SessionSnapshot?, now: Date)
+    /// Starts, updates, or ends the Live Activity to match the session. A finished session keeps its
+    /// card, with the summary, only when `showsCompletion` is true.
+    func sync(session: SessionSnapshot?, now: Date, showsCompletion: Bool)
     /// Waits until the changes handed over so far have reached the system. A control's intent waits
     /// for this before returning, because iOS may suspend the app right after.
     func waitForPendingUpdates() async
@@ -15,7 +16,7 @@ protocol PomodoroLiveActivityCoordinating: AnyObject {
 
 @MainActor
 final class NoopLiveActivityCoordinator: PomodoroLiveActivityCoordinating {
-    func sync(session: SessionSnapshot?, now: Date) {}
+    func sync(session: SessionSnapshot?, now: Date, showsCompletion: Bool) {}
     func waitForPendingUpdates() async {}
 }
 
@@ -35,8 +36,8 @@ final class LiveActivityCoordinator: PomodoroLiveActivityCoordinating {
     /// Sessions whose card the person swiped away. They don't get it back; the next session does.
     private var dismissedSessionIDs: Set<String> = []
 
-    func sync(session: SessionSnapshot?, now: Date) {
-        let state = PomodoroLiveActivityContent.state(for: session, now: now)
+    func sync(session: SessionSnapshot?, now: Date, showsCompletion: Bool) {
+        let state = PomodoroLiveActivityContent.state(for: session, now: now, showsCompletion: showsCompletion)
 
         // Every update in the queue is another round trip ahead of the one a tap is waiting for.
         if hasSynced, state == lastState {
@@ -92,6 +93,10 @@ final class LiveActivityCoordinator: PomodoroLiveActivityCoordinating {
             await match.update(content)
             return
         }
+
+        // A summary only replaces a card that is still up. It never starts one: the card ended when
+        // the app came to the front, and iOS doesn't start Live Activities from the background.
+        guard !state.isComplete else { return }
 
         do {
             let activity = try Activity<PomodoroActivityAttributes>.request(

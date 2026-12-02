@@ -4,8 +4,9 @@ import SwiftUI
 ///
 /// The content describes the step that was current when the app last updated it. Once iOS marks the
 /// content stale at that step's end, the card shows the step after it, whose interval is known from
-/// the same content. After the session's final step it reads Session complete. iOS marks staleness on
-/// a best-effort basis, and the app replaces the content whenever it runs.
+/// the same content. After the final step it shows the session's summary, which comes with that step.
+/// iOS marks staleness on a best-effort basis, and the app replaces the content whenever it runs,
+/// with the summary itself once the session has ended.
 struct PomodoroActivityDisplay {
     let state: PomodoroActivityAttributes.ContentState
     let isStale: Bool
@@ -15,9 +16,14 @@ struct PomodoroActivityDisplay {
         isStale && !state.isPaused && state.next != nil
     }
 
-    /// The final step has ended.
+    /// The session has ended: the app says so, or the final step ran out before the app could.
     var isFinished: Bool {
-        isStale && !state.isPaused && state.next == nil
+        state.isComplete || (isStale && !state.isPaused && state.next == nil)
+    }
+
+    /// What the session recorded, shown once it has ended.
+    var summary: PomodoroActivityAttributes.SessionSummary? {
+        isFinished ? state.summary : nil
     }
 
     var phase: PomodoroActivityPhase {
@@ -41,9 +47,18 @@ struct PomodoroActivityDisplay {
         return showsNextStep ? state.nextInterval : state.stepInterval
     }
 
-    /// How full the vessel stands when nothing is running.
+    /// How full the vessel stands when nothing is running. After the session it holds the share of
+    /// the planned focus that was recorded, as on Focus.
     var restingFill: Double {
-        isFinished ? 1 : state.pausedFillFraction
+        guard isFinished else { return state.pausedFillFraction }
+        return Self.summaryFill(forFocusShare: summary?.focusShare ?? 1)
+    }
+
+    /// The same curve as `BubbleLiquidVisualState.restingFillRatio(forFocusShare:)` in the app: a met
+    /// plan rests just below the rim, so the surface still shows.
+    private static func summaryFill(forFocusShare share: Double) -> Double {
+        let clampedShare = share.isFinite ? min(1, max(0, share)) : 0
+        return 0.12 + pow(clampedShare, 1.28) * (0.86 - 0.12)
     }
 
     var remaining: TimeInterval {
@@ -75,6 +90,23 @@ struct PomodoroActivityDisplay {
         "Round \(roundNumber) of \(state.targetRounds)"
     }
 
+    /// The line under the title: the round, or after the session its completed focus blocks, worded
+    /// as on Focus and in the session-complete notification.
+    var detailText: String? {
+        guard isFinished else { return roundText }
+        return summary.map {
+            FocusCompletionFormatting.focusBlocksText(
+                completed: $0.completedFocusBlocks,
+                targetRounds: state.targetRounds
+            )
+        }
+    }
+
+    /// The recorded focus time, as numbers and units: 1h 40m.
+    var focusedTotalParts: [FocusCompletionFormatting.DurationPart]? {
+        summary.map { FocusCompletionFormatting.durationParts($0.focusTime) }
+    }
+
     var showsControls: Bool {
         !isFinished
     }
@@ -90,7 +122,9 @@ struct PomodoroActivityDisplay {
     /// One summary for VoiceOver; the countdown reads itself.
     var accessibilitySummary: String {
         if isFinished {
-            return title
+            guard let summary, let detailText else { return title }
+            let focused = FocusCompletionFormatting.accessibilityDurationText(summary.focusTime)
+            return "\(title), \(focused) focused, \(detailText)"
         }
         return isPaused ? "\(title), Paused, \(roundText)" : "\(title), \(roundText)"
     }

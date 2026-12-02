@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 import UserNotifications
 @testable import VibePomodoro
@@ -84,6 +85,42 @@ struct LiveActivityTests {
         #expect(state.nextInterval == nil)
     }
 
+    @Test func finishedSessionShowsItsSummaryOnlyWhileTheAppIsAway() throws {
+        let start = Date(timeIntervalSince1970: 10_000)
+        var session = makeRunningSession(start: start)
+        // The first focus block runs in full. The break and the second block are cut short.
+        _ = PomodoroEngine.reconcile(session: &session, now: start.addingTimeInterval(25 * 60 + 1))
+        _ = PomodoroEngine.skip(session: &session, now: start.addingTimeInterval(26 * 60))
+        _ = PomodoroEngine.skip(session: &session, now: start.addingTimeInterval(36 * 60))
+        let expected = PomodoroActivityAttributes.SessionSummary(
+            focusTime: 35 * 60,
+            completedFocusBlocks: 1,
+            focusShare: 35.0 / 50.0
+        )
+
+        // The final step already carries the summary it will end with.
+        let finalStep = try #require(
+            PomodoroLiveActivityContent.state(for: session, now: start.addingTimeInterval(40 * 60))
+        )
+        #expect(finalStep.phase == .longBreak)
+        #expect(finalStep.isComplete == false)
+        #expect(finalStep.summary == expected)
+
+        _ = PomodoroEngine.skip(session: &session, now: start.addingTimeInterval(41 * 60))
+        #expect(session.runState == .completed)
+        let now = start.addingTimeInterval(42 * 60)
+
+        let completed = try #require(
+            PomodoroLiveActivityContent.state(for: session, now: now, showsCompletion: true)
+        )
+        #expect(completed.isComplete)
+        #expect(completed.phase == .longBreak)
+        #expect(completed.summary == expected)
+        #expect(completed.stepInterval == nil)
+        #expect(completed.staleDate == nil)
+        #expect(PomodoroLiveActivityContent.state(for: session, now: now, showsCompletion: false) == nil)
+    }
+
     // MARK: - Controls on the card
 
     @Test func pauseFromTheCardPausesPersistsAndStaysSilent() async throws {
@@ -157,6 +194,27 @@ struct LiveActivityTests {
         #expect(harness.store.activeSession?.runState == .running)
     }
 
+    @Test func skippingTheFinalStepFromTheCardShowsTheSummaryUntilTheAppOpens() async throws {
+        let harness = makeHarness(start: .now.addingTimeInterval(-60))
+        let sessionID = try #require(harness.store.activeSession?.id.uuidString)
+        harness.store.handleScenePhaseChange(.background)
+
+        for stepIndex in 0...3 {
+            await harness.store.performLiveActivityCommand(.skip, sessionID: sessionID, expectedStepIndex: stepIndex)
+        }
+
+        #expect(harness.store.activeSession?.runState == .completed)
+        let summaryCard = try #require(harness.coordinator.syncedStates.last ?? nil)
+        #expect(summaryCard.isComplete)
+        #expect(summaryCard.summary?.completedFocusBlocks == 0)
+        #expect(harness.feedback.playedActionBatches.isEmpty)
+
+        harness.store.handleScenePhaseChange(.active)
+
+        let afterOpening = try #require(harness.coordinator.syncedStates.last)
+        #expect(afterOpening == nil)
+    }
+
     // MARK: - Helpers
 
     private var twoRoundSettings: PomodoroSettings {
@@ -213,8 +271,10 @@ struct LiveActivityTests {
     private final class RecordingLiveActivityCoordinator: PomodoroLiveActivityCoordinating {
         private(set) var syncedStates: [PomodoroActivityAttributes.ContentState?] = []
 
-        func sync(session: SessionSnapshot?, now: Date) {
-            syncedStates.append(PomodoroLiveActivityContent.state(for: session, now: now))
+        func sync(session: SessionSnapshot?, now: Date, showsCompletion: Bool) {
+            syncedStates.append(
+                PomodoroLiveActivityContent.state(for: session, now: now, showsCompletion: showsCompletion)
+            )
         }
 
         func waitForPendingUpdates() async {}

@@ -47,6 +47,7 @@
 			membershipExceptions = (
 				Core/Models/PomodoroTypes.swift,
 				Screens/Focus/FocusBubbleTimerGeometry.swift,
+				Screens/Focus/FocusCompletionFormatting.swift,
 			);
 			target = 115271A52F70000000A5F46C /* VibePomodoroLiveActivity */;
 		};

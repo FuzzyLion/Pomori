@@ -19,14 +19,22 @@ struct PomodoroLiveActivityWidget: Widget {
                         .frame(maxHeight: .infinity)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    PomodoroActivityCountdown(display: display)
-                        .font(.custom(PomodoroActivityStyle.numeralFontName, size: 32).monospacedDigit())
-                        .foregroundStyle(.white)
-                        .multilineTextAlignment(.trailing)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                        .padding(.trailing, 6)
-                        .frame(maxHeight: .infinity)
+                    if display.isFinished {
+                        if let parts = display.focusedTotalParts {
+                            PomodoroActivityFocusedTotal(parts: parts, numeralSize: 26)
+                                .padding(.trailing, 6)
+                                .frame(maxHeight: .infinity)
+                        }
+                    } else {
+                        PomodoroActivityCountdown(display: display)
+                            .font(.custom(PomodoroActivityStyle.numeralFontName, size: 32).monospacedDigit())
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.trailing)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .padding(.trailing, 6)
+                            .frame(maxHeight: .infinity)
+                    }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack(alignment: .center) {
@@ -44,11 +52,20 @@ struct PomodoroLiveActivityWidget: Widget {
                     .frame(width: 18, height: 18)
                     .padding(.leading, 2)
             } compactTrailing: {
-                PomodoroActivityCountdown(display: display)
-                    .font(.system(size: 14, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(display.titleColor)
-                    .multilineTextAlignment(.trailing)
-                    .frame(width: 46, alignment: .trailing)
+                if display.isFinished {
+                    // Done, as on the summary's Done button; the full vessel beside it holds the result.
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(display.titleColor)
+                        .padding(.trailing, 2)
+                        .accessibilityLabel(display.accessibilitySummary)
+                } else {
+                    PomodoroActivityCountdown(display: display)
+                        .font(.system(size: 14, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(display.titleColor)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 46, alignment: .trailing)
+                }
             } minimal: {
                 PomodoroActivityVessel(display: display, lineWidth: 1)
                     .frame(width: 18, height: 18)
@@ -84,6 +101,27 @@ extension PomodoroActivityAttributes.ContentState {
             next: next
         )
     }
+
+    static func completedPreview(rounds: Int = 4, focusMinutes: Double = 100, completedBlocks: Int = 4) -> Self {
+        Self(
+            sessionID: "preview",
+            stepIndex: rounds * 2,
+            phase: .longBreak,
+            roundNumber: rounds,
+            targetRounds: rounds,
+            isPaused: false,
+            stepDuration: 15 * 60,
+            stepEndDate: nil,
+            pausedRemaining: nil,
+            next: nil,
+            isComplete: true,
+            summary: PomodoroActivityAttributes.SessionSummary(
+                focusTime: focusMinutes * 60,
+                completedFocusBlocks: completedBlocks,
+                focusShare: min(1, focusMinutes / (Double(rounds) * 25))
+            )
+        )
+    }
 }
 
 #Preview("Lock Screen", as: .content, using: PomodoroActivityAttributes()) {
@@ -93,6 +131,7 @@ extension PomodoroActivityAttributes.ContentState {
     PomodoroActivityAttributes.ContentState.preview(phase: .focus, round: 2, minutes: 25, elapsedShare: 0.5, isPaused: true)
     PomodoroActivityAttributes.ContentState.preview(phase: .shortBreak, round: 2, minutes: 5, elapsedShare: 0.3)
     PomodoroActivityAttributes.ContentState.preview(phase: .longBreak, round: 4, minutes: 15, elapsedShare: 0.7)
+    PomodoroActivityAttributes.ContentState.completedPreview()
 }
 
 #Preview("Island Expanded", as: .dynamicIsland(.expanded), using: PomodoroActivityAttributes()) {
@@ -100,6 +139,7 @@ extension PomodoroActivityAttributes.ContentState {
 } contentStates: {
     PomodoroActivityAttributes.ContentState.preview(phase: .focus, round: 2, minutes: 25, elapsedShare: 0.5)
     PomodoroActivityAttributes.ContentState.preview(phase: .shortBreak, round: 2, minutes: 5, elapsedShare: 0.3, isPaused: true)
+    PomodoroActivityAttributes.ContentState.completedPreview()
 }
 
 #Preview("Island Compact", as: .dynamicIsland(.compact), using: PomodoroActivityAttributes()) {
@@ -107,5 +147,6 @@ extension PomodoroActivityAttributes.ContentState {
 } contentStates: {
     PomodoroActivityAttributes.ContentState.preview(phase: .focus, round: 2, minutes: 25, elapsedShare: 0.5)
     PomodoroActivityAttributes.ContentState.preview(phase: .longBreak, round: 4, minutes: 15, elapsedShare: 0.7)
+    PomodoroActivityAttributes.ContentState.completedPreview()
 }
 #endif

@@ -159,7 +159,7 @@ struct PomodoroActivityHeadline: View {
                     lines(title: display.title, detail: pausedText)
                 }
             } else {
-                lines(title: display.title, detail: display.isFinished ? nil : Text(display.roundText))
+                lines(title: display.title, detail: display.detailText.map { Text($0) })
             }
         }
         .lineLimit(1)
@@ -190,6 +190,45 @@ struct PomodoroActivityHeadline: View {
     }
 }
 
+/// What a finished session recorded, as in the vessel on Focus: FOCUSED in Didot's small capitals over
+/// the focus total, its units set smaller than the numbers.
+struct PomodoroActivityFocusedTotal: View {
+    let parts: [FocusCompletionFormatting.DurationPart]
+    let numeralSize: CGFloat
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            Text("focused")
+                .font(.custom("Didot", size: numeralSize * 0.42).lowercaseSmallCaps())
+                .tracking(numeralSize * 0.06)
+                .foregroundStyle(PomodoroActivityStyle.secondaryText)
+
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
+                    Text(part.value)
+                        .font(.custom(PomodoroActivityStyle.numeralFontName, size: totalSize))
+                    Text(part.unit)
+                        .font(.custom(PomodoroActivityStyle.numeralFontName, size: totalSize * 0.5))
+                        .padding(.leading, totalSize * 0.03)
+                        .padding(.trailing, index < parts.count - 1 ? totalSize * 0.18 : 0)
+                }
+            }
+            .monospacedDigit()
+            .foregroundStyle(.white)
+        }
+        .lineLimit(1)
+        .fixedSize()
+        // The headline's VoiceOver summary reads the total.
+        .accessibilityHidden(true)
+    }
+
+    /// Four digits, as in 10h 25m, are set a little smaller, as on Focus.
+    private var totalSize: CGFloat {
+        let digitCount = parts.reduce(0) { $0 + $1.value.count }
+        return digitCount > 3 ? numeralSize * 0.89 : numeralSize
+    }
+}
+
 /// The Lock Screen and Notification Center card.
 struct PomodoroLockScreenView: View {
     let display: PomodoroActivityDisplay
@@ -203,16 +242,22 @@ struct PomodoroLockScreenView: View {
             // gaps, and the phase with Paused, such as Short Break · Paused, would no longer fit.
             VStack(alignment: .leading, spacing: 0) {
                 PomodoroActivityHeadline(display: display)
-                PomodoroActivityCountdown(display: display)
-                    .font(.custom(PomodoroActivityStyle.numeralFontName, size: 38).monospacedDigit())
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                if !display.isFinished {
+                    PomodoroActivityCountdown(display: display)
+                        .font(.custom(PomodoroActivityStyle.numeralFontName, size: 38).monospacedDigit())
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
             if display.showsControls {
                 PomodoroActivityControls(display: display)
+            } else if let parts = display.focusedTotalParts {
+                // After the session the total takes the buttons' place, as it takes the countdown's
+                // place in the expanded island.
+                PomodoroActivityFocusedTotal(parts: parts, numeralSize: 32)
             }
         }
         .padding(.horizontal, 18)
