@@ -1,6 +1,6 @@
 # Pomori
 
-Pomori is an iOS Pomodoro timer I'm building in SwiftUI. The timer is a glass vessel that fills up as time passes, and the full focus and break cycle already works.
+Pomori is an iOS Pomodoro timer I'm building in SwiftUI. The timer is a glass vessel that fills up as time passes, and the full focus and break cycle already works. A Live Activity puts the same vessel and countdown on the Lock Screen and in the Dynamic Island.
 
 AI agents wrote the code. I do the UI design and the review, and many of the ideas are mine. I read up on SwiftUI along the way. The [design notes](docs/design-notes.md) explain the decisions behind it.
 
@@ -62,7 +62,7 @@ xcodebuild \
   test CODE_SIGNING_ALLOWED=NO
 ```
 
-Change the destination if you don't have that simulator. The tests cover the session rules, statistics, persistence, reminders and the main screens.
+Change the destination if you don't have that simulator. The tests cover the session rules, statistics, persistence, reminders, the Live Activity and the main screens.
 
 ## How it works
 
@@ -75,6 +75,7 @@ VibePomodoro/
 ├── AppIcon.icon/              Icon Composer source
 ├── Core/
 │   ├── Engine/                Session construction and transitions
+│   ├── LiveActivity/          Live Activity content, updates, controls
 │   ├── Models/                Settings, snapshots, archives, aggregates
 │   └── Store/                 Runtime, persistence, notifications, feedback
 ├── Screens/
@@ -82,7 +83,11 @@ VibePomodoro/
 │   ├── Productivity/          Summary, chart, session list
 │   └── Settings/              Rhythm wheels and preferences
 └── Shared/                    Reused theme and shell components
+VibePomodoroLiveActivity/      Widget extension: Lock Screen and Dynamic Island
+VibePomodoroLiveActivityShared/ Activity attributes and control intents
 ```
+
+The Live Activity extension only draws what the store sends. Its countdown is the system's timer text and its liquid a system progress bar masked to the vessel outline, so iOS keeps both moving while the app is suspended. The buttons on the card run in the app. On iOS 27 they are plain app intents limited to the app with `allowedExecutionTargets`, and iOS 26 keeps Live Activity intents.
 
 Data lives in UserDefaults for now. Settings, the active session, the history and the statistics cache are written separately, so changing a setting never rewrites the history.
 

@@ -88,6 +88,25 @@ I mark the notifications Time Sensitive. If an iOS Focus like Work holds a remin
 
 The app asks for notification permission on the first Start, since nothing needs a reminder before that.
 
+## Live Activity
+
+While a step runs or is paused, the session also shows on the Lock Screen and in the Dynamic Island. The card has the same vessel as Focus, in the phase's outline and color, next to the phase, the round and a Didot countdown. A paused step says Paused. The compact island only fits a small vessel and the countdown, so a pause there is just a countdown that stops. I tried a pause symbol next to it, but that's the symbol the Pause button shows while time is running, so next to a stopped countdown it said the opposite.
+
+A Live Activity can't run the shader, so the card's liquid has no waves, bending or glints. The countdown and the liquid still keep moving while the app is suspended, because iOS draws both from the step's start and end.
+
+The buttons run in the app, which stays the only owner of the session. Before it applies a tap, it catches up on any step that ended while it was suspended.
+
+| Button | What it does |
+| --- | --- |
+| Pause / Resume | Asks for the state the button shows, so a second tap before the card updates doesn't undo the first. |
+| Skip | Skips only the step the card showed. If that step has already ended, the app catches up and ignores the skip. |
+
+A tap plays no sound or haptic. At first each tap took about two seconds, because iOS started a separate helper process for every tap. On iOS 27 the buttons go straight to the app, and a tap reaches a suspended app in about 0.1 s.
+
+While the app is suspended, it can't run when a step ends, so the card can't change phase by itself. The notification still marks the change. The card also carries the next step, and iOS switches to it once it marks the card as out of date at the end of the step. iOS doesn't promise when that happens. In the simulator it waited at least two minutes after the card's last update, so a 30-second test step sat at 0:00 for about a minute and a half. The card only knows one step ahead. When that step ends too, it stays at 0:00 until I open the app or tap a button.
+
+If the session ends while I'm away, because the long break ran out or I skipped it from the card, the card stays and shows the summary. It reads like the one on Focus, with Session complete, the focus blocks and the total under FOCUSED, and the vessel sits just below the rim if I hit the plan. In the compact island it sits next to a checkmark. Opening the app ends the card, because the summary is there. A session I finish in the app ends it right away. If I swipe the card away, it stays gone until the app restarts or a new session begins.
+
 ## Settings
 
 All four rhythm settings use the same inline wheel, so choosing rounds works like choosing minutes. Rhythm changes apply from the next session, and everything else applies right away. Keep Screen On only holds while the timer runs, and its label says exactly that.
@@ -106,9 +125,10 @@ The app icon uses the same three outlines. Nested, they read as a target or an e
 
 ## What isn't done yet
 
-- I haven't measured rendering, heat or energy use on a real iPhone 14 Pro. Haptics, sounds and lock-screen notifications still need checking on a device. Performance with a long history isn't measured either.
+- I haven't measured rendering, heat or energy use on a real iPhone 14 Pro. Haptics, sounds, lock-screen notifications and the Live Activity still need checking on a device. Performance with a long history isn't measured either.
 - SwiftData and iCloud sync aren't there yet. I want the time accounting and storage settled first, and the migration has to keep the accounting, deduplication and history clearing intact. iCloud would only cover finished sessions and some settings, never a running timer.
 - Send Feedback and Share App are placeholders that say Soon.
-- The native macOS and Live Activity experiments are shelved.
+- The Live Activity is a first pass. I haven't designed its Always-On, StandBy or light look yet. On Always-On, iOS shows its seconds as dashes.
+- The native macOS experiment is shelved.
 - Imported sounds, advanced analytics and more elaborate reminder rules aren't implemented.
 - An interface built around animated numerals is still just an idea. The vessels stay until I pick a different direction.
