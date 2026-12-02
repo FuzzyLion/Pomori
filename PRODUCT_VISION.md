@@ -8,9 +8,9 @@ I make the product and design decisions and review the app hands-on. Much of the
 
 ## What I'm building
 
-The app has three pages, Focus, Productivity, and Settings, and requires iOS 26.2 or later. On iPhone it only runs in portrait. Focus is laid out around the vessel for a tall screen. In landscape the top of the vessel was cut off and the controls ended up under the tab bar. A landscape layout for a phone on a desk stand would need its own design, so I locked the orientation for now. I have archived the native macOS and Live Activity experiments. They are outside the active product.
+The app has three pages, Focus, Productivity, and Settings, and requires iOS 26.2 or later. On iPhone it only runs in portrait. Focus is laid out around the vessel for a tall screen. In landscape the top of the vessel was cut off and the controls ended up under the tab bar. A landscape layout for a phone on a desk stand would need its own design, so I locked the orientation for now. I have archived the native macOS experiment. It is outside the active product. A Live Activity is part of the app again, this time built on the current vessel.
 
-The app supports timestamp-based timing, background and relaunch recovery, focus and break cycles, early completion, an in-place completion summary, local history, interactive productivity charts, local notifications, event sounds, haptics, and appearance preferences. Send Feedback and Share App remain placeholders marked Soon.
+The app supports timestamp-based timing, background and relaunch recovery, focus and break cycles, early completion, an in-place completion summary, local history, interactive productivity charts, local notifications, a Live Activity, event sounds, haptics, and appearance preferences. Send Feedback and Share App remain placeholders marked Soon.
 
 Settings, the active snapshot, completed sessions, and the statistics cache live on the device. Each device owns its active timer. Future iCloud work may cover completed sessions and explicitly selected settings. Active-session handoff, Handoff, and simultaneous timer control across devices remain outside this scope.
 
@@ -156,6 +156,27 @@ Change controls first, settle the liquid from the final overfill, blur the count
 
 I have left duration changes off the vessel itself. A drag could change the time accidentally and complicate both timing and statistics. Finish early covers ending sooner. If I add extensions later, I would start with explicit actions such as +5 min or Adjust Duration.
 
+## Live Activity
+
+The card exists while a step runs or is paused. Start puts it on the Lock Screen and in the Dynamic Island. If the session ends while I'm away from the app, because the final long break ran out or I skipped it from the card, the card stays and shows the summary. Opening the app ends it, since the summary is there. A session I finish in the app ends the card at once. If I swipe it away, it stays away until the app restarts or a new session begins.
+
+It shows the same vessel as Focus, in the phase's outline and color, beside the phase, the round, and a Didot countdown. While a step is paused, the phase reads Paused and the countdown holds still. The compact island shows a small vessel and the countdown, and the expanded island adds the phase, the round, and the buttons.
+
+The summary reads like the one on Focus: Session complete, the completed focus blocks, and the recorded focus under FOCUSED. The vessel rests just below the rim when I met the plan. In the compact island it sits next to a checkmark.
+
+A Live Activity can't run the app's shader or a timer of its own. The countdown is the system's timer text, and the liquid is a system progress bar masked to the vessel outline. iOS advances both from the step's interval, so they stay right while the app is suspended. The waves, refraction, and glints stay in the app.
+
+| Control | Required behavior |
+| --- | --- |
+| Pause / Resume | Ask for the state the button shows, so a second tap before the card updates repeats the request instead of undoing it. |
+| Skip | Skip only the step the card showed. If a boundary passed while the app was suspended, the app catches up first and ignores a Skip meant for the step that already ended. |
+
+The app stays the only owner of the session and of `targetEndDate`; the extension only draws what the app sends. A tap runs in the app. It catches up any boundary that passed, applies the control, and updates the card before it saves and reschedules the reminders. A tap on the card makes no sound and no haptic.
+
+While the app is suspended, it can't run at a boundary, so the card can't change phase by itself. The reminder still marks the change. The card also carries the next step, and when iOS marks the content stale at the step's end, it shows that step instead. The final step carries the summary the same way. iOS doesn't promise when that happens. In the simulator it waited at least two minutes after the card's last update, and a test step that ended 30 seconds after an update sat at 0:00 for about a minute and a half. The card only carries one step ahead, so after a second boundary it stays at 0:00 until the app runs or a button is tapped.
+
+The buttons first took about two seconds to answer. A Live Activity intent reaches the app through a shortcut runner process that iOS launches for every tap. On iOS 27 the buttons use plain app intents limited to the app with `allowedExecutionTargets`, which arrive in about 0.1 s while the app is suspended and launch it in the background when it isn't running. iOS 26 keeps the Live Activity intents.
+
 ## Productivity
 
 ### Accounting
@@ -269,6 +290,7 @@ The liquid is a Metal layer effect in `FocusBubbleLiquid.metal`, applied to the 
 | Statistics | Split midnight segments, preserve range totals, handle large durations, clear history, and restart cleanly. |
 | Interface | Inspect all pages and phases in both appearances, immersion, inline wheels, menus, slot selection, completion, and Done. |
 | Accessibility | Check larger text, leading alignment, VoiceOver slot targeting, Increase Contrast, and Reduce Motion. |
+| Live Activity | Map running, paused, and finished sessions to the card; keep card controls silent and limited to the step they showed; check the Lock Screen and the Dynamic Island in every phase. |
 | Physical device | Measure sustained rendering, heat, and energy on iPhone 14 Pro; verify lock-screen notifications, sounds, and haptics. |
 
 The repository has unit tests and UI smoke tests. The screenshots show visible states on the simulator. Sustained energy use and physical feedback still need device testing. Build and test commands are in the README.
@@ -276,5 +298,7 @@ The repository has unit tests and UI smoke tests. The screenshots show visible s
 ### Unfinished work
 
 I still need to measure sustained rendering, heat, and energy use on iPhone 14 Pro, along with aggregation and persistence under long histories. Larger text, VoiceOver, Reduce Motion, and recovery edge cases also need continued checks.
+
+The Live Activity's design is a first pass. On the Always-On display iOS shows the countdown's seconds as dashes, StandBy and a light appearance aren't designed, and the compact island marks a pause only by numbers that stop.
 
 I want those behaviors settled before migrating completed history to SwiftData. That migration must preserve elapsed-time accounting, deduplication, and history clearing. Any later iCloud work is limited to completed sessions and selected settings. An interface built around animated numerals remains an exploration across all three pages; the vessels stay in use until I choose another direction.

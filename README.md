@@ -1,6 +1,6 @@
 # Pomori
 
-I'm building Pomori, a native iOS Pomodoro timer in SwiftUI. It handles focus and break cycles, restores an unfinished session after relaunch, and records completed sessions in local productivity charts.
+I'm building Pomori, a native iOS Pomodoro timer in SwiftUI. It handles focus and break cycles, restores an unfinished session after relaunch, and records completed sessions in local productivity charts. While a session runs, a Live Activity keeps the countdown on the Lock Screen and in the Dynamic Island.
 
 I chose a glass vessel as the timer's main visual. It fills as time passes and changes shape between focus, short break, and long break. When the session ends, the same vessel shows how much focus time was recorded.
 
@@ -39,6 +39,8 @@ Settings uses the same inline wheel for durations and rounds. Those changes appl
 | Rounds | 1–10 |
 
 The default is four 25-minute focus blocks, with 5-minute short breaks and a final 15-minute long break. The session ends after that long break. Start, pause, resume, reset, skip, back, and early completion are available on Focus. The detailed rules and design decisions are in [PRODUCT_VISION.md](PRODUCT_VISION.md).
+
+The Live Activity shows the phase's own vessel next to the Didot countdown, with Pause, Resume, and Skip on the card. The liquid is a system progress bar masked to the vessel outline, so iOS keeps it rising while the app is suspended. The waves and refraction stay in the app. On iOS 27 the buttons use plain app intents limited to the app with `allowedExecutionTargets`, so a tap now reaches the app in about 0.1 s instead of two seconds.
 
 ## Run locally
 
@@ -90,6 +92,7 @@ VibePomodoro/
 ├── AppIcon.icon/              Icon Composer source
 ├── Core/
 │   ├── Engine/                Session construction and transitions
+│   ├── LiveActivity/          Live Activity content, updates, controls
 │   ├── Models/                Settings, snapshots, archives, aggregates
 │   └── Store/                 Runtime, persistence, notifications, feedback
 ├── Screens/
@@ -97,7 +100,11 @@ VibePomodoro/
 │   ├── Productivity/          Summary, chart, session list
 │   └── Settings/              Rhythm wheels and preferences
 └── Shared/                    Reused theme and shell components
+VibePomodoroLiveActivity/      Widget extension: Lock Screen and Dynamic Island
+VibePomodoroLiveActivityShared/ Activity attributes and control intents
 ```
+
+The widget extension only draws what the app sends. A tap on the card runs in the app, which first catches up any boundary that passed while it was suspended, then updates the card before saving and rescheduling reminders.
 
 Storage currently uses UserDefaults. Settings, the active snapshot, completed sessions, and the derived statistics cache have separate write scopes, so changing a setting doesn't rewrite the history. Clearing productivity history removes the archive and cache while keeping the active timer and settings.
 
@@ -105,8 +112,10 @@ The running liquid surface has a 12 Hz refresh budget; digits update once per se
 
 ## Current limits
 
-The app runs locally, and each device owns its active timer. The earlier native macOS and Live Activity experiments are archived. Send Feedback and Share App still say Soon. On iPhone the app only runs in portrait, because I haven't designed a landscape layout for Focus.
+The app runs locally, and each device owns its active timer. The earlier native macOS experiment is archived. Send Feedback and Share App still say Soon. On iPhone the app only runs in portrait, because I haven't designed a landscape layout for Focus.
 
 I haven't measured sustained rendering, heat, or energy use on the target physical iPhone 14 Pro. Physical haptics and lock-screen notification delivery also need device checks. The simulator screenshots don't establish those results, and long-history performance still needs measurement. Notifications are marked Time Sensitive, but that only takes effect once the app is signed with a paid developer account. Apple doesn't offer the capability to the free personal team I sign with now.
+
+While I'm away from the app, the Live Activity can move on to the next step by itself only once. When that step ends too, the card stays at 0:00 until I open the app or tap a button, though the reminders still mark each boundary. The card's design is a first pass. I haven't designed its Always-On, StandBy, or light appearance yet.
 
 SwiftData and iCloud sync aren't implemented. I want the current accounting and storage behavior settled before migrating history. If I add iCloud later, it will cover completed sessions and explicitly selected settings. Active-session handoff and simultaneous timer control across devices are outside the current scope. Imported sounds, advanced analytics, and a possible interface built around animated numerals are also unimplemented; the glass vessels are the current design.
