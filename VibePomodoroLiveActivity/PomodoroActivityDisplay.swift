@@ -61,12 +61,14 @@ struct PomodoroActivityDisplay {
         }
     }
 
-    /// Reads like the app's status line: the phase, and Paused while the step is paused.
+    /// The phase, or Session complete after the final step. The headline adds Paused.
     var title: String {
-        if isFinished {
-            return "Session complete"
-        }
-        return state.isPaused ? "\(phase.title) · Paused" : phase.title
+        isFinished ? "Session complete" : phase.title
+    }
+
+    /// The step is paused and its countdown holds still.
+    var isPaused: Bool {
+        state.isPaused
     }
 
     var roundText: String {
@@ -87,7 +89,10 @@ struct PomodoroActivityDisplay {
 
     /// One summary for VoiceOver; the countdown reads itself.
     var accessibilitySummary: String {
-        isFinished ? title : "\(title), \(roundText)"
+        if isFinished {
+            return title
+        }
+        return isPaused ? "\(title), Paused, \(roundText)" : "\(title), \(roundText)"
     }
 }
 

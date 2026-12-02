@@ -136,24 +136,50 @@ struct PomodoroActivityControls: View {
     }
 }
 
-/// The phase, or Paused, over the round.
+/// The phase over the round. While the step is paused, Paused follows the phase, as in the app's
+/// status line. Where the two don't fit on one line, on a narrow card or at a large text size, Paused
+/// moves under the phase and leads the round. Where that line doesn't fit either, Paused takes the
+/// round's place, so neither line ends in an ellipsis.
 struct PomodoroActivityHeadline: View {
     let display: PomodoroActivityDisplay
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(display.title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(display.titleColor)
-            if !display.isFinished {
-                Text(display.roundText)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(PomodoroActivityStyle.secondaryText)
+        Group {
+            if display.isPaused {
+                ViewThatFits(in: .horizontal) {
+                    lines(title: "\(display.title) · Paused", detail: Text(display.roundText))
+                    lines(title: display.title, detail: pausedRoundText)
+                    lines(title: display.title, detail: pausedText)
+                }
+            } else {
+                lines(title: display.title, detail: display.isFinished ? nil : Text(display.roundText))
             }
         }
         .lineLimit(1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(display.accessibilitySummary)
+    }
+
+    private func lines(title: String, detail: Text?) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(display.titleColor)
+            if let detail {
+                detail
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(PomodoroActivityStyle.secondaryText)
+            }
+        }
+    }
+
+    /// Paused keeps the phase's color on the round line.
+    private var pausedText: Text {
+        Text("Paused").foregroundStyle(display.titleColor)
+    }
+
+    private var pausedRoundText: Text {
+        Text("\(pausedText) · \(display.roundText)")
     }
 }
 
@@ -166,6 +192,8 @@ struct PomodoroLockScreenView: View {
             PomodoroActivityVessel(display: display)
                 .frame(width: 54, height: 54)
 
+            // The column takes all the width the buttons leave. A Spacer here would add two more stack
+            // gaps, and the phase with Paused, such as Short Break · Paused, would no longer fit.
             VStack(alignment: .leading, spacing: 0) {
                 PomodoroActivityHeadline(display: display)
                 PomodoroActivityCountdown(display: display)
@@ -174,8 +202,7 @@ struct PomodoroLockScreenView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-
-            Spacer(minLength: 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             if display.showsControls {
                 PomodoroActivityControls(display: display)
