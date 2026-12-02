@@ -26,15 +26,22 @@ struct PomodoroActivityVessel: View {
     private var liquid: some View {
         GeometryReader { proxy in
             let size = proxy.size
+            // The liquid rises through the outline's own height. The breaks' wider outlines don't
+            // reach the top and bottom of the frame, and a bar as tall as the frame looked full
+            // well before it was.
+            let outlineBounds = BubbleGlassShape(phase: display.sessionPhase)
+                .path(in: CGRect(origin: .zero, size: size))
+                .boundingRect
 
             fillBar
                 .progressViewStyle(.linear)
                 .tint(display.tint)
                 // A linear bar is about 4 points thick; stretch it across the vessel before turning it.
-                .frame(width: size.height)
+                .frame(width: outlineBounds.height)
                 .scaleEffect(x: 1, y: max(1, size.width / 2.5), anchor: .center)
                 .rotationEffect(.degrees(-90))
                 .frame(width: size.width, height: size.height)
+                .offset(y: outlineBounds.midY - size.height / 2)
         }
     }
 
