@@ -20,6 +20,8 @@ extension PomodoroStore {
         }
 
         syncStepBoundaryTimer()
+        // Coming to the front ends a finished session's card; the summary is on Focus.
+        syncLiveActivity()
     }
 
     func startNewSession() {
@@ -81,6 +83,7 @@ extension PomodoroStore {
         syncIdleTimer()
         syncNotifications()
         syncStepBoundaryTimer()
+        syncLiveActivity()
     }
 
     func syncStepBoundaryTimer() {

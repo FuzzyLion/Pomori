@@ -28,6 +28,7 @@ final class PomodoroStore: ObservableObject {
     let defaults: UserDefaults
     let feedbackPlayer: ReminderFeedbackPlaying
     let notificationScheduler: ReminderNotificationScheduling
+    let liveActivityCoordinator: PomodoroLiveActivityCoordinating
     let encoder = JSONEncoder()
     var stepBoundaryTimer: Timer?
     var currentScenePhase: ScenePhase = .active
@@ -42,11 +43,13 @@ final class PomodoroStore: ObservableObject {
     init(
         defaults: UserDefaults = .standard,
         feedbackPlayer: ReminderFeedbackPlaying? = nil,
-        notificationScheduler: ReminderNotificationScheduling? = nil
+        notificationScheduler: ReminderNotificationScheduling? = nil,
+        liveActivityCoordinator: PomodoroLiveActivityCoordinating? = nil
     ) {
         self.defaults = defaults
         self.feedbackPlayer = feedbackPlayer ?? ReminderFeedbackPlayer()
         self.notificationScheduler = notificationScheduler ?? ReminderNotificationScheduler()
+        self.liveActivityCoordinator = liveActivityCoordinator ?? Self.defaultLiveActivityCoordinator()
         Self.resetStorageIfRequested(using: defaults)
         Self.seedUITestingProductivityFixtureIfRequested(using: defaults)
         Self.seedUITestingFocusFixtureIfRequested(using: defaults)
@@ -66,6 +69,7 @@ final class PomodoroStore: ObservableObject {
         clearDeliveredNotifications()
         syncNotifications()
         syncStepBoundaryTimer()
+        syncLiveActivity()
     }
 
     deinit {

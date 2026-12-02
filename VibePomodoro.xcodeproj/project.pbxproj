@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		115271A02F70000000A5F46C /* VibePomodoroLiveActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 115271A22F70000000A5F46C /* VibePomodoroLiveActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		115271802F6749C000A5F46C /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -21,17 +25,40 @@
 			remoteGlobalIDString = 115271712F6749BE00A5F46C;
 			remoteInfo = VibePomodoro;
 		};
+		115271A12F70000000A5F46C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1152716A2F6749BE00A5F46C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 115271A52F70000000A5F46C;
+			remoteInfo = VibePomodoroLiveActivity;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		115271722F6749BE00A5F46C /* VibePomodoro.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VibePomodoro.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1152717F2F6749C000A5F46C /* VibePomodoroTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = VibePomodoroTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		115271892F6749C000A5F46C /* VibePomodoroUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = VibePomodoroUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		115271A22F70000000A5F46C /* VibePomodoroLiveActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = VibePomodoroLiveActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		115271B22F70000000A5F46C /* Exceptions for "VibePomodoro" folder in "VibePomodoroLiveActivity" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Core/Models/PomodoroTypes.swift,
+				Screens/Focus/FocusBubbleTimerGeometry.swift,
+				Screens/Focus/FocusCompletionFormatting.swift,
+			);
+			target = 115271A52F70000000A5F46C /* VibePomodoroLiveActivity */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		115271742F6749BE00A5F46C /* VibePomodoro */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				115271B22F70000000A5F46C /* Exceptions for "VibePomodoro" folder in "VibePomodoroLiveActivity" target */,
+			);
 			path = VibePomodoro;
 			sourceTree = "<group>";
 		};
@@ -43,6 +70,16 @@
 		1152718C2F6749C000A5F46C /* VibePomodoroUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = VibePomodoroUITests;
+			sourceTree = "<group>";
+		};
+		115271A32F70000000A5F46C /* VibePomodoroLiveActivity */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = VibePomodoroLiveActivity;
+			sourceTree = "<group>";
+		};
+		115271B12F70000000A5F46C /* VibePomodoroLiveActivityShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = VibePomodoroLiveActivityShared;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -69,6 +106,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		115271A42F70000000A5F46C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -76,6 +120,8 @@
 			isa = PBXGroup;
 			children = (
 				115271742F6749BE00A5F46C /* VibePomodoro */,
+				115271B12F70000000A5F46C /* VibePomodoroLiveActivityShared */,
+				115271A32F70000000A5F46C /* VibePomodoroLiveActivity */,
 				115271822F6749C000A5F46C /* VibePomodoroTests */,
 				1152718C2F6749C000A5F46C /* VibePomodoroUITests */,
 				115271732F6749BE00A5F46C /* Products */,
@@ -88,6 +134,7 @@
 				115271722F6749BE00A5F46C /* VibePomodoro.app */,
 				1152717F2F6749C000A5F46C /* VibePomodoroTests.xctest */,
 				115271892F6749C000A5F46C /* VibePomodoroUITests.xctest */,
+				115271A22F70000000A5F46C /* VibePomodoroLiveActivity.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -102,13 +149,16 @@
 				1152716E2F6749BE00A5F46C /* Sources */,
 				1152716F2F6749BE00A5F46C /* Frameworks */,
 				115271702F6749BE00A5F46C /* Resources */,
+				115271A82F70000000A5F46C /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				115271A92F70000000A5F46C /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				115271742F6749BE00A5F46C /* VibePomodoro */,
+				115271B12F70000000A5F46C /* VibePomodoroLiveActivityShared */,
 			);
 			name = VibePomodoro;
 			packageProductDependencies = (
@@ -116,6 +166,29 @@
 			productName = VibePomodoro;
 			productReference = 115271722F6749BE00A5F46C /* VibePomodoro.app */;
 			productType = "com.apple.product-type.application";
+		};
+		115271A52F70000000A5F46C /* VibePomodoroLiveActivity */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 115271AC2F70000000A5F46C /* Build configuration list for PBXNativeTarget "VibePomodoroLiveActivity" */;
+			buildPhases = (
+				115271A72F70000000A5F46C /* Sources */,
+				115271A42F70000000A5F46C /* Frameworks */,
+				115271A62F70000000A5F46C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				115271A32F70000000A5F46C /* VibePomodoroLiveActivity */,
+				115271B12F70000000A5F46C /* VibePomodoroLiveActivityShared */,
+			);
+			name = VibePomodoroLiveActivity;
+			packageProductDependencies = (
+			);
+			productName = VibePomodoroLiveActivity;
+			productReference = 115271A22F70000000A5F46C /* VibePomodoroLiveActivity.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 		1152717E2F6749C000A5F46C /* VibePomodoroTests */ = {
 			isa = PBXNativeTarget;
@@ -176,6 +249,9 @@
 					115271712F6749BE00A5F46C = {
 						CreatedOnToolsVersion = 26.3;
 					};
+					115271A52F70000000A5F46C = {
+						CreatedOnToolsVersion = 26.3;
+					};
 					1152717E2F6749C000A5F46C = {
 						CreatedOnToolsVersion = 26.3;
 						TestTargetID = 115271712F6749BE00A5F46C;
@@ -201,6 +277,7 @@
 			projectRoot = "";
 			targets = (
 				115271712F6749BE00A5F46C /* VibePomodoro */,
+				115271A52F70000000A5F46C /* VibePomodoroLiveActivity */,
 				1152717E2F6749C000A5F46C /* VibePomodoroTests */,
 				115271882F6749C000A5F46C /* VibePomodoroUITests */,
 			);
@@ -223,6 +300,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		115271872F6749C000A5F46C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		115271A62F70000000A5F46C /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -253,7 +337,28 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		115271A72F70000000A5F46C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		115271A82F70000000A5F46C /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				115271A02F70000000A5F46C /* VibePomodoroLiveActivity.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
 		115271812F6749C000A5F46C /* PBXTargetDependency */ = {
@@ -265,6 +370,11 @@
 			isa = PBXTargetDependency;
 			target = 115271712F6749BE00A5F46C /* VibePomodoro */;
 			targetProxy = 1152718A2F6749C000A5F46C /* PBXContainerItemProxy */;
+		};
+		115271A92F70000000A5F46C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 115271A52F70000000A5F46C /* VibePomodoroLiveActivity */;
+			targetProxy = 115271A12F70000000A5F46C /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -403,6 +513,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CADisableMinimumFrameDurationOnPhone = YES;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -413,6 +524,11 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					AppIntents,
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = Qi.VibePomodoro;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -436,6 +552,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CADisableMinimumFrameDurationOnPhone = YES;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -446,6 +563,11 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					AppIntents,
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = Qi.VibePomodoro;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -542,6 +664,64 @@
 			};
 			name = Release;
 		};
+		115271AA2F70000000A5F46C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = BYDPVV5PYY;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "VibePomodoroLiveActivity-Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = Qi.VibePomodoro.LiveActivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		115271AB2F70000000A5F46C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = BYDPVV5PYY;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "VibePomodoroLiveActivity-Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = Qi.VibePomodoro.LiveActivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -577,6 +757,15 @@
 			buildConfigurations = (
 				1152719A2F6749C000A5F46C /* Debug */,
 				1152719B2F6749C000A5F46C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		115271AC2F70000000A5F46C /* Build configuration list for PBXNativeTarget "VibePomodoroLiveActivity" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				115271AA2F70000000A5F46C /* Debug */,
+				115271AB2F70000000A5F46C /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
