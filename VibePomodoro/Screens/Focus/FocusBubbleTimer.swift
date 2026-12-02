@@ -384,3 +384,24 @@ struct BubbleWaveClock {
         return (accumulatedWaveTime + animatedDuration) * 0.44 * .pi
     }
 }
+
+/// The inside of the glass, which holds the liquid.
+struct BubbleInnerShape: Shape {
+    let phaseMorph: BubblePhaseMorph
+
+    func path(in rect: CGRect) -> Path {
+        BubbleVessel.innerPath(of: phaseMorph.shape.path(in: rect), in: rect)
+    }
+}
+
+/// The glass wall: the band between the outer silhouette and the inside of the vessel.
+struct BubbleWallShape: Shape {
+    let phaseMorph: BubblePhaseMorph
+
+    func path(in rect: CGRect) -> Path {
+        let outer = phaseMorph.shape.path(in: rect)
+        var path = outer
+        path.addPath(BubbleVessel.innerPath(of: outer, in: rect))
+        return path
+    }
+}

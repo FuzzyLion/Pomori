@@ -81,6 +81,7 @@ extension PomodoroStore {
         syncIdleTimer()
         syncNotifications()
         syncStepBoundaryTimer()
+        syncLiveActivity()
     }
 
     func syncStepBoundaryTimer() {
