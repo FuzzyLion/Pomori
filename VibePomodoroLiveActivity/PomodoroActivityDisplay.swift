@@ -81,7 +81,8 @@ struct PomodoroActivityDisplay {
         isFinished ? "Session complete" : phase.title
     }
 
-    /// The title where Session complete doesn't fit: the expanded island's column under the camera.
+    /// The title the headline shows. Session complete doesn't fit beside the vessel at the headline's
+    /// size, so it reads Complete there; VoiceOver keeps the longer title.
     var shortTitle: String {
         isFinished ? "Complete" : phase.title
     }
@@ -143,6 +144,16 @@ enum PomodoroActivityStyle {
     static let cardBackground = Color(red: 0.09, green: 0.09, blue: 0.11).opacity(0.9)
     static let glassStroke = Color.white.opacity(0.55)
     static let secondaryText = Color.white.opacity(0.62)
+
+    // The expanded island and the Lock Screen card share one set of sizes, so the two read as the
+    // same object. The headline's fonts are set in `PomodoroActivityHeadline`.
+    /// The vessel, about as tall as what stands beside it: the countdown and the buttons in the
+    /// island, the headline and the countdown on the card.
+    static let vesselSize: CGFloat = 88
+    static let vesselLineWidth: CGFloat = 1.4
+    static let countdownSize: CGFloat = 36
+    static let controlSymbolSize: CGFloat = 14
+    static let focusedTotalSize: CGFloat = 26
 
     /// The phase colors from the app: Amber Gold, Soft Mist, Soft Jade.
     static func tint(for phase: PomodoroActivityPhase) -> Color {
