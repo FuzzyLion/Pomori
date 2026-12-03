@@ -38,6 +38,13 @@ enum FocusCompletionFormatting {
         return "\(completed) of \(rounds) focus \(rounds == 1 ? "block" : "blocks")"
     }
 
+    /// The same count without focus, such as 10 of 10 blocks, for the Live Activity's column under
+    /// the camera, which the longer line can overflow.
+    static func blocksText(completed: Int, targetRounds: Int) -> String {
+        let rounds = max(1, targetRounds)
+        return "\(completed) of \(rounds) \(rounds == 1 ? "block" : "blocks")"
+    }
+
     static func accessibilityDurationText(_ duration: TimeInterval) -> String {
         let totalSeconds = max(0, Int(duration.rounded()))
         let hours = totalSeconds / 3600

@@ -108,6 +108,18 @@ struct PomodoroActivityDisplay {
         }
     }
 
+    /// The summary's line without focus, for where the full line doesn't fit: under the camera in the
+    /// expanded island, 10 of 10 focus blocks is a few points too wide. Nil before the session ends.
+    var shortDetailText: String? {
+        guard isFinished else { return nil }
+        return summary.map {
+            FocusCompletionFormatting.blocksText(
+                completed: $0.completedFocusBlocks,
+                targetRounds: state.targetRounds
+            )
+        }
+    }
+
     /// The recorded focus time, as numbers and units: 1h 40m.
     var focusedTotalParts: [FocusCompletionFormatting.DurationPart]? {
         summary.map { FocusCompletionFormatting.durationParts($0.focusTime) }

@@ -146,7 +146,8 @@ struct PomodoroActivityControls: View {
 /// The phase over the round, at one size in the expanded island and on the Lock Screen card. While the
 /// step is paused, Paused follows the phase, as in the app's status line. Where the two don't fit on
 /// one line beside the vessel, Paused moves under the phase and leads the round. Where that line
-/// doesn't fit either, Paused takes the round's place, so neither line ends in an ellipsis.
+/// doesn't fit either, Paused takes the round's place, so neither line ends in an ellipsis. After the
+/// session, the line drops focus where it doesn't fit, as in 10 of 10 blocks, rather than shrinking.
 struct PomodoroActivityHeadline: View {
     let display: PomodoroActivityDisplay
 
@@ -157,6 +158,11 @@ struct PomodoroActivityHeadline: View {
                     lines(title: "\(title) · Paused", detail: Text(display.roundText))
                     lines(title: title, detail: pausedRoundText)
                     lines(title: title, detail: pausedText)
+                }
+            } else if let shortDetail = display.shortDetailText {
+                ViewThatFits(in: .horizontal) {
+                    lines(title: title, detail: display.detailText.map { Text($0) })
+                    lines(title: title, detail: Text(shortDetail))
                 }
             } else {
                 lines(title: title, detail: display.detailText.map { Text($0) })
