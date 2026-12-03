@@ -13,39 +13,48 @@ struct PomodoroLiveActivityWidget: Widget {
 
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    PomodoroActivityVessel(display: display)
-                        .frame(width: 46, height: 46)
+                    // About as tall as the countdown and the buttons together, and wide enough to sit close
+                    // to the headline, which iOS starts at the camera's left edge.
+                    PomodoroActivityVessel(display: display, lineWidth: 1.4)
+                        .frame(width: 88, height: 88)
                         .padding(.leading, 6)
                         .frame(maxHeight: .infinity)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    if display.isFinished {
-                        if let parts = display.focusedTotalParts {
-                            PomodoroActivityFocusedTotal(parts: parts, numeralSize: 26)
-                                .padding(.trailing, 6)
-                                .frame(maxHeight: .infinity)
+                    // The countdown stays beside the camera, where the compact island shows it, and the
+                    // buttons sit under it.
+                    VStack(alignment: .trailing, spacing: 10) {
+                        if display.isFinished {
+                            if let parts = display.focusedTotalParts {
+                                PomodoroActivityFocusedTotal(parts: parts, numeralSize: 26)
+                            }
+                        } else {
+                            PomodoroActivityCountdown(display: display)
+                                .font(.custom(PomodoroActivityStyle.numeralFontName, size: 36).monospacedDigit())
+                                .foregroundStyle(.white)
+                                .multilineTextAlignment(.trailing)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                            if display.showsControls {
+                                PomodoroActivityControls(display: display, symbolSize: 14)
+                            }
                         }
-                    } else {
-                        PomodoroActivityCountdown(display: display)
-                            .font(.custom(PomodoroActivityStyle.numeralFontName, size: 32).monospacedDigit())
-                            .foregroundStyle(.white)
-                            .multilineTextAlignment(.trailing)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                            .padding(.trailing, 6)
-                            .frame(maxHeight: .infinity)
                     }
+                    .padding(.trailing, 6)
+                    .frame(maxHeight: .infinity)
                 }
-                DynamicIslandExpandedRegion(.bottom) {
-                    HStack(alignment: .center) {
-                        PomodoroActivityHeadline(display: display)
-                        Spacer(minLength: 8)
-                        if display.showsControls {
-                            PomodoroActivityControls(display: display, symbolSize: 14)
-                        }
-                    }
-                    .padding(.horizontal, 6)
-                    .padding(.top, 4)
+                DynamicIslandExpandedRegion(.center) {
+                    // iOS puts this region under the camera and about as wide, so its middle sits about
+                    // 9 points below the vessel's. The bottom padding lifts the headline onto the vessel's
+                    // centerline. Session complete is too wide for the column at this size; Complete fits.
+                    PomodoroActivityHeadline(
+                        display: display,
+                        titleFont: .title3.weight(.semibold),
+                        detailFont: .footnote.weight(.medium),
+                        usesShortTitle: true
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    .padding(.bottom, 18)
                 }
             } compactLeading: {
                 PomodoroActivityVessel(display: display, lineWidth: 1)

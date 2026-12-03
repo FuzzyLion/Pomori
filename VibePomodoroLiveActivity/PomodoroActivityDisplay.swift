@@ -81,6 +81,11 @@ struct PomodoroActivityDisplay {
         isFinished ? "Session complete" : phase.title
     }
 
+    /// The title where Session complete doesn't fit: the expanded island's column under the camera.
+    var shortTitle: String {
+        isFinished ? "Complete" : phase.title
+    }
+
     /// The step is paused and its countdown holds still.
     var isPaused: Bool {
         state.isPaused

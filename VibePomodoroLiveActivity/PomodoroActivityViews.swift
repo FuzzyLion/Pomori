@@ -144,22 +144,26 @@ struct PomodoroActivityControls: View {
 }
 
 /// The phase over the round. While the step is paused, Paused follows the phase, as in the app's
-/// status line. Where the two don't fit on one line, on a narrow card or at a large text size, Paused
-/// moves under the phase and leads the round. Where that line doesn't fit either, Paused takes the
-/// round's place, so neither line ends in an ellipsis.
+/// status line. Where the two don't fit on one line, as in the expanded island, on a narrow card or at
+/// a large text size, Paused moves under the phase and leads the round. Where that line doesn't fit
+/// either, Paused takes the round's place, so neither line ends in an ellipsis.
 struct PomodoroActivityHeadline: View {
     let display: PomodoroActivityDisplay
+    var titleFont: Font = .subheadline.weight(.semibold)
+    var detailFont: Font = .caption.weight(.medium)
+    /// Complete instead of Session complete, for a column too narrow for the longer title.
+    var usesShortTitle = false
 
     var body: some View {
         Group {
             if display.isPaused {
                 ViewThatFits(in: .horizontal) {
-                    lines(title: "\(display.title) · Paused", detail: Text(display.roundText))
-                    lines(title: display.title, detail: pausedRoundText)
-                    lines(title: display.title, detail: pausedText)
+                    lines(title: "\(title) · Paused", detail: Text(display.roundText))
+                    lines(title: title, detail: pausedRoundText)
+                    lines(title: title, detail: pausedText)
                 }
             } else {
-                lines(title: display.title, detail: display.detailText.map { Text($0) })
+                lines(title: title, detail: display.detailText.map { Text($0) })
             }
         }
         .lineLimit(1)
@@ -167,14 +171,18 @@ struct PomodoroActivityHeadline: View {
         .accessibilityLabel(display.accessibilitySummary)
     }
 
+    private var title: String {
+        usesShortTitle ? display.shortTitle : display.title
+    }
+
     private func lines(title: String, detail: Text?) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(title)
-                .font(.subheadline.weight(.semibold))
+                .font(titleFont)
                 .foregroundStyle(display.titleColor)
             if let detail {
                 detail
-                    .font(.caption.weight(.medium))
+                    .font(detailFont)
                     .foregroundStyle(PomodoroActivityStyle.secondaryText)
             }
         }
