@@ -867,6 +867,12 @@ struct VibePomodoroTests {
         #expect(FocusCompletionFormatting.durationText(45) == "45s")
     }
 
+    @Test func shortBlocksTextDropsOnlyTheWordFocus() async throws {
+        #expect(FocusCompletionFormatting.focusBlocksText(completed: 10, targetRounds: 10) == "10 of 10 focus blocks")
+        #expect(FocusCompletionFormatting.blocksText(completed: 10, targetRounds: 10) == "10 of 10 blocks")
+        #expect(FocusCompletionFormatting.blocksText(completed: 1, targetRounds: 1) == "1 of 1 block")
+    }
+
     @Test func vesselCrossSectionAndSurfaceFollowTheWaterLine() async throws {
         let rect = CGRect(x: 0, y: 0, width: 280, height: 280)
         let outline = BubbleVessel.polygon(of: Path(ellipseIn: rect.insetBy(dx: 40, dy: 40)))
