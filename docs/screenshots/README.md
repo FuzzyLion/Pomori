@@ -1,6 +1,6 @@
 # Screenshot gallery
 
-The 21 app screenshots are untouched simulator captures from an iPhone 18 Pro on iOS 27.2, taken on 18 November 2026. The six [Live Activity](#live-activity) images come from the same simulator on 2 December 2026 and are cropped. The sessions and history in them are generated test data. The [README](../../README.md) and the [design notes](../design-notes.md) each use a few of them.
+The 21 app screenshots are untouched simulator captures from an iPhone 18 Pro on iOS 27.2, taken on 18 November 2026. The six [Live Activity](#live-activity) images come from the same simulator on 5 December 2026 and are cropped. The sessions and history in them are generated test data. The [README](../../README.md) and the [design notes](../design-notes.md) each use a few of them.
 
 ## Capture environment
 
@@ -77,19 +77,19 @@ Settings shows the default rhythm, 25 / 5 / 15 minutes and four rounds, with ale
 
 ## Live Activity
 
-These come from revision `9c329f5b4b68`, launched with the same suite, language and notification fixture as above and no appearance override. `xcrun simctl io screenshot` leaves the Dynamic Island out, so I took them with a screen capture that includes it. Each image is cropped to the card or the island with a margin of about 24 pixels. The rest of the screen is mostly wallpaper, and its Lock Screen date and home screen labels follow the simulator's system language rather than the app's English.
+These come from revision `c1df8b94a663`, launched with the same suite, language and notification fixture as above and no appearance override. `xcrun simctl io screenshot` leaves the Dynamic Island out, so I took them with a screen capture that includes it. Each image is cropped to the card or the island with a margin of about 24 pixels. The rest of the screen is mostly wallpaper, and its Lock Screen date and home screen labels follow the simulator's system language rather than the app's English.
 
 | Lock Screen · running Focus | Lock Screen · session complete |
 | :---: | :---: |
-| <img src="live-activity-lock-screen.png" alt="Lock Screen card for a running Focus step in round 2 of 4, with 9:32 left and Pause and Skip buttons" width="360"> | <img src="live-activity-lock-screen-complete.png" alt="Lock Screen card reading Session complete, 4 of 4 focus blocks, and FOCUSED 1h 40m" width="360"> |
+| <img src="live-activity-lock-screen.png" alt="Lock Screen card for a running Focus step in round 2 of 4, with 11:55 left and Pause and Skip buttons" width="360"> | <img src="live-activity-lock-screen-complete.png" alt="Lock Screen card reading Complete, 4 of 4 focus blocks, and FOCUSED 1h 40m" width="360"> |
 
 | Expanded · running Focus | Expanded · paused short break |
 | :---: | :---: |
-| <img src="live-activity-expanded.png" alt="Expanded Dynamic Island for a running Focus step in round 2 of 4, with 12:16 left and Pause and Skip buttons" width="360"> | <img src="live-activity-expanded-paused.png" alt="Expanded Dynamic Island for a paused short break in round 1 of 4, with Resume and Skip buttons" width="360"> |
+| <img src="live-activity-expanded.png" alt="Expanded Dynamic Island for a running Focus step in round 2 of 4, with 11:29 left and Pause and Skip buttons" width="360"> | <img src="live-activity-expanded-paused.png" alt="Expanded Dynamic Island for a paused short break, with Short Break over Paused, 2:30 left, and Resume and Skip buttons" width="360"> |
 
 | Compact · running Focus | Compact · session complete |
 | :---: | :---: |
-| <img src="live-activity-compact.png" alt="Compact Dynamic Island with a small amber vessel and 10:11 in amber" width="186"> | <img src="live-activity-compact-complete.png" alt="Compact Dynamic Island with the jade long-break vessel and a checkmark" width="149"> |
+| <img src="live-activity-compact.png" alt="Compact Dynamic Island with a small amber vessel and 12:14 in amber" width="186"> | <img src="live-activity-compact-complete.png" alt="Compact Dynamic Island with the jade long-break vessel and a checkmark" width="149"> |
 
 The running Focus images use `focus-2-0.5-running`, so their countdowns differ. The paused short break uses `shortBreak-1-0.5`. For the summary I launched `longBreak-4-0.5`, went to the home screen and tapped Skip in the expanded island, which ended the session while the app was in the background.
 
@@ -199,17 +199,17 @@ Then go to the home screen with Device > Home. After a few seconds the session s
 
 | Image | Fixture and steps | Crop `w:h:x:y` |
 | --- | --- | --- |
-| `live-activity-lock-screen` | `focus-2-0.5-running`, Home, Notification Center | `1170:388:18:1874` |
-| `live-activity-lock-screen-complete` | `longBreak-4-0.5`, Home, expand, Skip, Notification Center | `1170:315:18:1947` |
-| `live-activity-expanded` | `focus-2-0.5-running`, Home, open a folder, expand | `1170:453:18:18` |
-| `live-activity-expanded-paused` | `shortBreak-1-0.5`, Home, open a folder, expand | `1170:453:18:18` |
+| `live-activity-lock-screen` | `focus-2-0.5-running`, Home, Notification Center | `1170:406:18:1854` |
+| `live-activity-lock-screen-complete` | `longBreak-4-0.5`, Home, expand, Skip, Notification Center | `1170:406:18:1854` |
+| `live-activity-expanded` | `focus-2-0.5-running`, Home, open a folder, expand | `1170:446:18:18` |
+| `live-activity-expanded-paused` | `shortBreak-1-0.5`, Home, open a folder, expand | `1170:446:18:18` |
 | `live-activity-compact` | `focus-2-0.5-running`, Home | `603:158:323:18` |
 | `live-activity-compact-complete` | `longBreak-4-0.5`, Home, expand, Skip | `485:158:359:18` |
 
 Crop the full 1206 × 2622 capture with ffmpeg, for example:
 
 ```bash
-ffmpeg -i lock-screen-full.png -vf "crop=1170:388:18:1874" \
+ffmpeg -i lock-screen-full.png -vf "crop=1170:406:18:1854" \
   docs/screenshots/live-activity-lock-screen.png
 ```
 

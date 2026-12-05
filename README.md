@@ -13,7 +13,7 @@ AI agents wrote the code. I do the UI design and the review, and many of the ide
 
 | Lock Screen | Dynamic Island |
 | :---: | :---: |
-| <img src="docs/screenshots/live-activity-lock-screen.png" alt="Lock Screen card for a running Focus step in round 2 of 4, with 9:32 left and Pause and Skip buttons" width="360"> | <img src="docs/screenshots/live-activity-expanded-paused.png" alt="Expanded Dynamic Island for a paused short break in round 1 of 4, with Resume and Skip buttons" width="360"> |
+| <img src="docs/screenshots/live-activity-lock-screen.png" alt="Lock Screen card for a running Focus step in round 2 of 4, with 11:55 left and Pause and Skip buttons" width="360"> | <img src="docs/screenshots/live-activity-expanded-paused.png" alt="Expanded Dynamic Island for a paused short break, with 2:30 left and Resume and Skip buttons" width="360"> |
 
 Simulator captures on an iPhone 18 Pro with iOS 27.2. The Live Activity images are cropped to the card and the island. The charts show generated test data. More states and the capture commands are in the [full gallery](docs/screenshots/README.md).
 
