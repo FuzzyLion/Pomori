@@ -51,8 +51,13 @@ enum PomodoroLiveActivityContent {
         guard let step = session.currentStep else { return nil }
 
         let isPaused = session.runState == .paused
-        let nextIndex = session.currentStepIndex + 1
-        let next = session.steps.indices.contains(nextIndex) ? session.steps[nextIndex] : nil
+        let upcoming = session.steps.dropFirst(session.currentStepIndex + 1).map {
+            PomodoroActivityAttributes.NextStep(
+                phase: PomodoroActivityPhase($0.phase),
+                roundNumber: $0.roundNumber,
+                duration: $0.plannedDuration
+            )
+        }
 
         return PomodoroActivityAttributes.ContentState(
             sessionID: session.id.uuidString,
@@ -64,15 +69,20 @@ enum PomodoroLiveActivityContent {
             stepDuration: step.plannedDuration,
             stepEndDate: isPaused ? nil : session.targetEndDate,
             pausedRemaining: isPaused ? session.remainingDuration(now: now) : nil,
-            next: next.map {
-                PomodoroActivityAttributes.NextStep(
-                    phase: PomodoroActivityPhase($0.phase),
-                    roundNumber: $0.roundNumber,
-                    duration: $0.plannedDuration
-                )
-            },
-            summary: next == nil ? summary(for: session, now: now) : nil
+            upcoming: upcoming,
+            summary: isPaused ? nil : summaryAtTheEnd(of: session)
         )
+    }
+
+    /// What a running session will have recorded once it runs out, worked out by the engine itself, so
+    /// it matches the summary the app shows then.
+    private static func summaryAtTheEnd(
+        of session: SessionSnapshot
+    ) -> PomodoroActivityAttributes.SessionSummary? {
+        var finished = session
+        _ = PomodoroEngine.reconcile(session: &finished, now: .distantFuture)
+        guard finished.runState == .completed else { return nil }
+        return summary(for: finished, now: .distantFuture)
     }
 
     private static func completedState(
@@ -92,7 +102,6 @@ enum PomodoroLiveActivityContent {
             stepDuration: step.plannedDuration,
             stepEndDate: nil,
             pausedRemaining: nil,
-            next: nil,
             isComplete: true,
             summary: summary(for: session, now: now)
         )

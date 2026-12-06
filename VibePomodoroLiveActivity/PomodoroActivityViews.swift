@@ -21,15 +21,27 @@ struct PomodoroActivityVessel: View {
     @Environment(\.pomodoroActivityAppearance) private var appearance
 
     var body: some View {
-        let outline = BubbleGlassShape(phase: display.sessionPhase)
-
         ZStack {
-            PomodoroActivityLiquidBar(display: display, color: resolvedLiquidColor)
-                .mask(outline)
-            outline
-                .stroke(strokeColor, lineWidth: lineWidth)
+            if display.stepLayers.isEmpty {
+                liquid(display)
+                outline(display)
+            } else {
+                // Each step's liquid follows its own interval; the outline changes only with the phase.
+                PomodoroActivityShared(display: display, key: \.stepIndex) { liquid($0) }
+                PomodoroActivityShared(display: display, key: \.phase) { outline($0) }
+            }
         }
         .accessibilityHidden(true)
+    }
+
+    private func liquid(_ display: PomodoroActivityDisplay) -> some View {
+        PomodoroActivityLiquidBar(display: display, color: liquidColor(for: display))
+            .mask(BubbleGlassShape(phase: display.sessionPhase))
+    }
+
+    private func outline(_ display: PomodoroActivityDisplay) -> some View {
+        BubbleGlassShape(phase: display.sessionPhase)
+            .stroke(strokeColor, lineWidth: lineWidth)
     }
 
     private var strokeColor: Color {
@@ -39,7 +51,7 @@ struct PomodoroActivityVessel: View {
         return isLuminanceReduced ? PomodoroActivityStyle.alwaysOnGlassStroke : PomodoroActivityStyle.glassStroke
     }
 
-    private var resolvedLiquidColor: Color {
+    private func liquidColor(for display: PomodoroActivityDisplay) -> Color {
         if let liquidColor {
             return liquidColor
         }
@@ -96,28 +108,199 @@ struct PomodoroActivityLiquidBar: View {
 /// Callers set equal digit widths through the font (`Font.monospacedDigit()`).
 struct PomodoroActivityCountdown: View {
     let display: PomodoroActivityDisplay
+    /// Where countdowns of different widths line up while the steps switch.
+    var alignment: Alignment = .leading
+    /// Each step's countdown in its phase's color, as in the compact island.
+    var tintsByPhase = false
 
     var body: some View {
-        Group {
-            if let interval = display.interval {
-                Text(timerInterval: interval, countsDown: true)
-            } else {
-                Text(Duration.seconds(display.remaining.rounded()), format: .time(pattern: pattern))
-            }
+        if display.stepLayers.isEmpty {
+            text(display)
+        } else {
+            PomodoroActivityShared(display: display, key: \.stepIndex, alignment: alignment) { text($0) }
         }
     }
 
-    private var pattern: Duration.TimeFormatStyle.Pattern {
-        display.remaining >= 3600 ? .hourMinuteSecond : .minuteSecond
+    @ViewBuilder
+    private func text(_ display: PomodoroActivityDisplay) -> some View {
+        if tintsByPhase {
+            countdown(display).foregroundStyle(display.titleColor)
+        } else {
+            countdown(display)
+        }
+    }
+
+    @ViewBuilder
+    private func countdown(_ display: PomodoroActivityDisplay) -> some View {
+        if let interval = display.interval {
+            Text(timerInterval: interval, countsDown: true)
+        } else {
+            Text(
+                Duration.seconds(display.remaining.rounded()),
+                format: .time(pattern: display.remaining >= 3600 ? .hourMinuteSecond : .minuteSecond)
+            )
+        }
     }
 }
 
-/// Pause or Resume, and Skip. iOS 27 connects these straight to the app; iOS 26 goes through the
-/// slower Live Activity intents.
+/// A running card's steps, drawn once for each value of `key` and shown whenever a step with that value
+/// shows. iOS can't redraw the card when a step ends unless the app runs, so the card carries the steps
+/// after the current one and system progress bars switch them. Every layer counts toward the card's
+/// drawing, which iOS rejects above about 2 MB, and text costs the most, so a phase name, a round line or
+/// a phase's buttons are drawn once, not once per step.
+struct PomodoroActivityShared<Key: Hashable, Content: View>: View {
+    let display: PomodoroActivityDisplay
+    let key: (PomodoroActivityDisplay) -> Key
+    var alignment: Alignment = .center
+    @ViewBuilder let content: (PomodoroActivityDisplay) -> Content
+
+    var body: some View {
+        let groups = display.stepGroups(by: key)
+        // The step running when the card is drawn goes on top. A mask hides a layer from view but not
+        // from taps or VoiceOver, which reach the top layer and read that step.
+        ZStack(alignment: alignment) {
+            ForEach(Array(groups.enumerated().reversed()), id: \.offset) { index, group in
+                content(group.display)
+                    .modifier(PomodoroActivityShown(windows: group.windows))
+                    .accessibilityHidden(index > 0)
+            }
+        }
+    }
+}
+
+/// Draws `content` for the card and, when the session ends within the card's layers, over it the same
+/// `content` for the summary, shown from the session's end.
+struct PomodoroActivityWithSummary<Content: View>: View {
+    let display: PomodoroActivityDisplay
+    var alignment: Alignment = .center
+    @ViewBuilder let content: (PomodoroActivityDisplay) -> Content
+
+    var body: some View {
+        ZStack(alignment: alignment) {
+            content(display)
+            if let summary = display.summaryLayer {
+                content(summary)
+                    .modifier(PomodoroActivityShown(windows: [summary.window]))
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+/// Shows a layer during its windows.
+struct PomodoroActivityShown: ViewModifier {
+    let windows: [PomodoroActivityWindow]
+
+    func body(content: Content) -> some View {
+        if windows.count == 1, let window = windows.first {
+            if window.isAlways {
+                content
+            } else {
+                content.modifier(PomodoroActivityWindowSwitches(window: window))
+            }
+        } else {
+            content.mask {
+                ZStack {
+                    ForEach(Array(windows.enumerated()), id: \.offset) { _, window in
+                        Rectangle().modifier(PomodoroActivityWindowSwitches(window: window))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Masks a view to one window: on at its start, off at its end.
+struct PomodoroActivityWindowSwitches: ViewModifier {
+    let window: PomodoroActivityWindow
+
+    func body(content: Content) -> some View {
+        content
+            .mask {
+                if let from = window.from {
+                    PomodoroActivityTimeSwitch(date: from, turnsOn: true)
+                } else {
+                    Rectangle()
+                }
+            }
+            .mask {
+                if let until = window.until {
+                    PomodoroActivityTimeSwitch(date: until, turnsOn: false)
+                } else {
+                    Rectangle()
+                }
+            }
+    }
+}
+
+/// An alpha mask that turns on, or off, at a date. It is a system progress bar over a moment from that
+/// date, so iOS sweeps it across from left to right without the app; drawn white on black with strong
+/// contrast, like the StandBy vessel's mask, its faint track drops out.
+struct PomodoroActivityTimeSwitch: View {
+    let date: Date
+    let turnsOn: Bool
+
+    var body: some View {
+        GeometryReader { proxy in
+            ProgressView(
+                timerInterval: date...date.addingTimeInterval(PomodoroActivityStyle.stepSwitchDuration),
+                countsDown: false
+            ) {
+                EmptyView()
+            } currentValueLabel: {
+                EmptyView()
+            }
+            .progressViewStyle(.linear)
+            .tint(.white)
+            // Wider than the frame, so the bar's round ends fall outside it, and stretched over its height.
+            .frame(width: proxy.size.width + 16)
+            .scaleEffect(x: 1, y: max(1, proxy.size.height / 2), anchor: .center)
+            .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+        .background(Color.black)
+        .compositingGroup()
+        .contrast(4)
+        .modifier(PomodoroActivityMaskInversion(isInverted: !turnsOn))
+        .luminanceToAlpha()
+    }
+}
+
+private struct PomodoroActivityMaskInversion: ViewModifier {
+    let isInverted: Bool
+
+    func body(content: Content) -> some View {
+        if isInverted {
+            content.colorInvert()
+        } else {
+            content
+        }
+    }
+}
+
+/// Pause or Resume, and Skip. A running card draws them once per phase, since each phase tints them.
+struct PomodoroActivityControls: View {
+    let display: PomodoroActivityDisplay
+    var symbolSize: CGFloat = 16
+    /// One above the other, as beside the vessel in StandBy.
+    var stacked = false
+
+    var body: some View {
+        if display.stepLayers.isEmpty {
+            PomodoroActivityControlSet(display: display, symbolSize: symbolSize, stacked: stacked)
+        } else {
+            PomodoroActivityShared(display: display, key: \.phase) {
+                PomodoroActivityControlSet(display: $0, symbolSize: symbolSize, stacked: stacked)
+            }
+        }
+    }
+}
+
+/// One phase's Pause or Resume, and Skip. iOS 27 connects these straight to the app; iOS 26 goes through
+/// the slower Live Activity intents.
 ///
 /// On the Always-On display a tap only wakes the screen, so the buttons stay in place but show as
 /// unavailable, in the system's gray.
-struct PomodoroActivityControls: View {
+struct PomodoroActivityControlSet: View {
     let display: PomodoroActivityDisplay
     var symbolSize: CGFloat = 16
     /// One above the other, as beside the vessel in StandBy.
@@ -177,14 +360,20 @@ struct PomodoroActivityControls: View {
     private var skipButton: some View {
         // Skip on a paused card is answered with a new card too, as above.
         if #available(iOS 27.0, *), !isPaused {
-            Button(intent: SkipPomodoroStepIntent(sessionID: display.state.sessionID, expectedStepIndex: display.stepIndex)) {
+            Button(intent: SkipPomodoroStepIntent(sessionID: display.state.sessionID, expectedStepIndex: skippedStepIndex)) {
                 skipLabel
             }
         } else {
-            Button(intent: LegacySkipPomodoroStepIntent(sessionID: display.state.sessionID, expectedStepIndex: display.stepIndex)) {
+            Button(intent: LegacySkipPomodoroStepIntent(sessionID: display.state.sessionID, expectedStepIndex: skippedStepIndex)) {
                 skipLabel
             }
         }
+    }
+
+    /// The step a tap skips. A running card stacks its buttons once per phase, and a tap goes to the top
+    /// layer whether it shows or not, so they name no step and the app skips the current one.
+    private var skippedStepIndex: Int? {
+        display.step == nil ? display.stepIndex : nil
     }
 }
 
@@ -210,10 +399,37 @@ struct PomodoroActivityHeadline: View {
     }
 
     private var titleColor: Color {
+        titleColor(for: display)
+    }
+
+    private func titleColor(for display: PomodoroActivityDisplay) -> Color {
         appearance == .light ? PomodoroActivityStyle.lightInk(for: display.phase) : display.titleColor
     }
 
     var body: some View {
+        if display.stepLayers.isEmpty {
+            single
+        } else {
+            // Phase names and round lines repeat across steps, so each is drawn once.
+            VStack(alignment: .leading, spacing: 1) {
+                PomodoroActivityShared(display: display, key: \.phase, alignment: .leading) { step in
+                    Text(step.shortTitle)
+                        .font(titleFont)
+                        .foregroundStyle(titleColor(for: step))
+                }
+                PomodoroActivityShared(display: display, key: \.roundNumber, alignment: .leading) { step in
+                    Text(step.roundText)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(detailColor)
+                }
+            }
+            .lineLimit(1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(display.accessibilitySummary)
+        }
+    }
+
+    private var single: some View {
         Group {
             if display.isPaused {
                 ViewThatFits(in: .horizontal) {
@@ -358,6 +574,12 @@ struct PomodoroLockScreenView: View {
     }
 
     private var card: some View {
+        PomodoroActivityWithSummary(display: display) { display in
+            stepCard(display)
+        }
+    }
+
+    private func stepCard(_ display: PomodoroActivityDisplay) -> some View {
         HStack(alignment: .center, spacing: 12) {
             PomodoroActivityVessel(display: display, lineWidth: PomodoroActivityStyle.vesselLineWidth)
                 .frame(width: PomodoroActivityStyle.vesselSize, height: PomodoroActivityStyle.vesselSize)
@@ -397,7 +619,13 @@ struct PomodoroLockScreenView: View {
 struct PomodoroStandByView: View {
     let display: PomodoroActivityDisplay
 
+    /// StandBy draws the card at twice the size, so layers would cost about four times as much. It shows
+    /// the step running when the card is drawn.
     var body: some View {
+        layout(display.pinnedToCurrentStep)
+    }
+
+    private func layout(_ display: PomodoroActivityDisplay) -> some View {
         HStack(alignment: .center, spacing: 0) {
             // Both sides take an equal share, so the vessel stays in the middle.
             PomodoroActivityHeadline(display: display, titleFont: PomodoroActivityStyle.standByTitleFont)

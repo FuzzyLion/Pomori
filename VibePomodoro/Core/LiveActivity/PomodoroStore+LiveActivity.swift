@@ -3,6 +3,9 @@ import SwiftUI
 import UIKit
 
 extension PomodoroStore: PomodoroLiveActivityCommandHandling {
+    /// How long after a step begins a Skip from a running card is taken as meant for the step before.
+    static let lateSkipWindow: TimeInterval = 1
+
     private static var isRunningUnitTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     }
@@ -63,8 +66,14 @@ extension PomodoroStore: PomodoroLiveActivityCommandHandling {
                 events = PomodoroEngine.startOrResume(session: &session, now: now)
             }
         case .skip:
-            // A card drawn before a boundary names the step that has since ended.
-            if expectedStepIndex == nil || session.currentStepIndex == expectedStepIndex {
+            if let expectedStepIndex {
+                // A paused card names its step.
+                if session.currentStepIndex == expectedStepIndex {
+                    events = PomodoroEngine.skip(session: &session, now: now)
+                }
+            } else if !session.stepBegan(within: Self.lateSkipWindow, of: now) {
+                // A running card shows the current step, except in the moment after a step ended by
+                // itself or by a Skip: a tap meant for that step can arrive after it.
                 events = PomodoroEngine.skip(session: &session, now: now)
             }
         }
@@ -77,5 +86,13 @@ extension PomodoroStore: PomodoroLiveActivityCommandHandling {
 
         handle(events: events, deliverForegroundFeedback: false)
         await liveActivityCoordinator.waitForPendingUpdates()
+    }
+}
+
+private extension SessionSnapshot {
+    /// The current step started running less than `interval` before `now`.
+    func stepBegan(within interval: TimeInterval, of now: Date) -> Bool {
+        guard runState == .running, let currentSegmentStartDate else { return false }
+        return now.timeIntervalSince(currentSegmentStartDate) < interval
     }
 }

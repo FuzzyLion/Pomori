@@ -60,8 +60,8 @@ nonisolated struct SetPomodoroTimerRunningIntent: SetValueIntent {
     }
 }
 
-/// Skip the step the card shows. A stale card shows the next step, so its button names that one; the
-/// app skips only if it is still current after catching up.
+/// Skip the step the card shows. A paused card names its step, and the app skips it only if it is still
+/// current after catching up. A running card switches steps by the clock and names none.
 @available(iOS 27.0, *)
 nonisolated struct SkipPomodoroStepIntent: AppIntent {
     static let title: LocalizedStringResource = "Skip Step"
@@ -73,14 +73,14 @@ nonisolated struct SkipPomodoroStepIntent: AppIntent {
     var sessionID: String
 
     @Parameter(title: "Expected Step")
-    var expectedStepIndex: Int
+    var expectedStepIndex: Int?
 
     @AppDependency
     private var handler: any PomodoroLiveActivityCommandHandling
 
     init() {}
 
-    init(sessionID: String, expectedStepIndex: Int) {
+    init(sessionID: String, expectedStepIndex: Int?) {
         self.sessionID = sessionID
         self.expectedStepIndex = expectedStepIndex
     }
@@ -133,14 +133,14 @@ nonisolated struct LegacySkipPomodoroStepIntent: LiveActivityIntent {
     var sessionID: String
 
     @Parameter(title: "Expected Step")
-    var expectedStepIndex: Int
+    var expectedStepIndex: Int?
 
     @AppDependency
     private var handler: any PomodoroLiveActivityCommandHandling
 
     init() {}
 
-    init(sessionID: String, expectedStepIndex: Int) {
+    init(sessionID: String, expectedStepIndex: Int?) {
         self.sessionID = sessionID
         self.expectedStepIndex = expectedStepIndex
     }
