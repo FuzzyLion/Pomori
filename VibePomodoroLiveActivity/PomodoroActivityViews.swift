@@ -7,9 +7,14 @@ import WidgetKit
 /// A Live Activity can't run the app's shader or a timer of its own. The liquid is a system progress
 /// bar turned upright and masked to the vessel: iOS advances it from the step's interval, so it rises
 /// while the app is suspended.
+///
+/// On the Always-On display the liquid takes a deeper shade of the phase color and the glass dims, so
+/// the vessel is no longer the brightest thing on the dimmed Lock Screen.
 struct PomodoroActivityVessel: View {
     let display: PomodoroActivityDisplay
     var lineWidth: CGFloat = 1.2
+
+    @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
     var body: some View {
         let outline = BubbleGlassShape(phase: display.sessionPhase)
@@ -18,9 +23,16 @@ struct PomodoroActivityVessel: View {
             liquid
                 .mask(outline)
             outline
-                .stroke(PomodoroActivityStyle.glassStroke, lineWidth: lineWidth)
+                .stroke(
+                    isLuminanceReduced ? PomodoroActivityStyle.alwaysOnGlassStroke : PomodoroActivityStyle.glassStroke,
+                    lineWidth: lineWidth
+                )
         }
         .accessibilityHidden(true)
+    }
+
+    private var liquidColor: Color {
+        isLuminanceReduced ? PomodoroActivityStyle.alwaysOnLiquid(for: display.phase) : display.tint
     }
 
     private var liquid: some View {
@@ -35,7 +47,7 @@ struct PomodoroActivityVessel: View {
 
             fillBar
                 .progressViewStyle(.linear)
-                .tint(display.tint)
+                .tint(liquidColor)
                 // A linear bar is about 4 points thick; stretch it across the vessel before turning it.
                 .frame(width: outlineBounds.height)
                 .scaleEffect(x: 1, y: max(1, size.width / 2.5), anchor: .center)
@@ -83,9 +95,14 @@ struct PomodoroActivityCountdown: View {
 
 /// Pause or Resume, and Skip. iOS 27 connects these straight to the app; iOS 26 goes through the
 /// slower Live Activity intents.
+///
+/// On the Always-On display a tap only wakes the screen, so the buttons stay in place but show as
+/// unavailable, in the system's gray.
 struct PomodoroActivityControls: View {
     let display: PomodoroActivityDisplay
     var symbolSize: CGFloat = 16
+
+    @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
     var body: some View {
         HStack(spacing: 10) {
@@ -95,6 +112,7 @@ struct PomodoroActivityControls: View {
         .buttonStyle(.bordered)
         .buttonBorderShape(.circle)
         .tint(display.tint)
+        .disabled(isLuminanceReduced)
     }
 
     private var isPaused: Bool {
@@ -151,6 +169,13 @@ struct PomodoroActivityControls: View {
 struct PomodoroActivityHeadline: View {
     let display: PomodoroActivityDisplay
 
+    @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+
+    /// On the Always-On display the round line dims further, so the phase and the time lead.
+    private var detailColor: Color {
+        isLuminanceReduced ? PomodoroActivityStyle.alwaysOnSecondaryText : PomodoroActivityStyle.secondaryText
+    }
+
     var body: some View {
         Group {
             if display.isPaused {
@@ -185,7 +210,7 @@ struct PomodoroActivityHeadline: View {
             if let detail {
                 detail
                     .font(.footnote.weight(.medium))
-                    .foregroundStyle(PomodoroActivityStyle.secondaryText)
+                    .foregroundStyle(detailColor)
             }
         }
     }
@@ -206,12 +231,16 @@ struct PomodoroActivityFocusedTotal: View {
     let parts: [FocusCompletionFormatting.DurationPart]
     let numeralSize: CGFloat
 
+    @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
             Text("focused")
                 .font(.custom("Didot", size: numeralSize * 0.42).lowercaseSmallCaps())
                 .tracking(numeralSize * 0.06)
-                .foregroundStyle(PomodoroActivityStyle.secondaryText)
+                .foregroundStyle(
+                    isLuminanceReduced ? PomodoroActivityStyle.alwaysOnSecondaryText : PomodoroActivityStyle.secondaryText
+                )
 
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 ForEach(Array(parts.enumerated()), id: \.offset) { index, part in

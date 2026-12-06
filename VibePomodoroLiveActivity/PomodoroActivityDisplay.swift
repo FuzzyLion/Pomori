@@ -167,6 +167,25 @@ enum PomodoroActivityStyle {
     static let controlSymbolSize: CGFloat = 14
     static let focusedTotalSize: CGFloat = 26
 
+    // On the Always-On display the card keeps its layout and only its light goes down: the liquid and the
+    // glass dim, the buttons show as unavailable, and the secondary text recedes. The phase name and
+    // the countdown stay as they are.
+    static let alwaysOnGlassStroke = Color.white.opacity(0.38)
+    static let alwaysOnSecondaryText = Color.white.opacity(0.45)
+
+    /// The liquid in dim light: the same hue, darker and more saturated, as colored liquid looks with
+    /// less light on it. Fading the phase color instead mixed it with the gray card, and amber turned khaki.
+    static func alwaysOnLiquid(for phase: PomodoroActivityPhase) -> Color {
+        switch phase {
+        case .focus:
+            return Color(red: 0.55, green: 0.40, blue: 0.14)
+        case .shortBreak:
+            return Color(red: 0.30, green: 0.45, blue: 0.55)
+        case .longBreak:
+            return Color(red: 0.27, green: 0.47, blue: 0.39)
+        }
+    }
+
     /// The phase colors from the app: Amber Gold, Soft Mist, Soft Jade.
     static func tint(for phase: PomodoroActivityPhase) -> Color {
         switch phase {
