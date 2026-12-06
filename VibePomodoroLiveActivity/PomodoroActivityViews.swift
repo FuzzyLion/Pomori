@@ -18,6 +18,7 @@ struct PomodoroActivityVessel: View {
     var liquidColor: Color? = nil
 
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+    @Environment(\.pomodoroActivityAppearance) private var appearance
 
     var body: some View {
         let outline = BubbleGlassShape(phase: display.sessionPhase)
@@ -26,12 +27,16 @@ struct PomodoroActivityVessel: View {
             PomodoroActivityLiquidBar(display: display, color: resolvedLiquidColor)
                 .mask(outline)
             outline
-                .stroke(
-                    isLuminanceReduced ? PomodoroActivityStyle.alwaysOnGlassStroke : PomodoroActivityStyle.glassStroke,
-                    lineWidth: lineWidth
-                )
+                .stroke(strokeColor, lineWidth: lineWidth)
         }
         .accessibilityHidden(true)
+    }
+
+    private var strokeColor: Color {
+        if appearance == .light {
+            return PomodoroActivityStyle.lightGlassStroke
+        }
+        return isLuminanceReduced ? PomodoroActivityStyle.alwaysOnGlassStroke : PomodoroActivityStyle.glassStroke
     }
 
     private var resolvedLiquidColor: Color {
@@ -119,6 +124,7 @@ struct PomodoroActivityControls: View {
     var stacked = false
 
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+    @Environment(\.pomodoroActivityAppearance) private var appearance
 
     var body: some View {
         let layout = stacked ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 10))
@@ -128,7 +134,7 @@ struct PomodoroActivityControls: View {
         }
         .buttonStyle(.bordered)
         .buttonBorderShape(.circle)
-        .tint(display.tint)
+        .tint(appearance == .light ? PomodoroActivityStyle.lightInk(for: display.phase) : display.tint)
         .disabled(isLuminanceReduced)
     }
 
@@ -189,10 +195,18 @@ struct PomodoroActivityHeadline: View {
     var titleFont: Font = .title3.weight(.semibold)
 
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+    @Environment(\.pomodoroActivityAppearance) private var appearance
 
     /// On the Always-On display the round line dims further, so the phase and the time lead.
     private var detailColor: Color {
-        isLuminanceReduced ? PomodoroActivityStyle.alwaysOnSecondaryText : PomodoroActivityStyle.secondaryText
+        if appearance == .light {
+            return PomodoroActivityStyle.lightSecondaryText
+        }
+        return isLuminanceReduced ? PomodoroActivityStyle.alwaysOnSecondaryText : PomodoroActivityStyle.secondaryText
+    }
+
+    private var titleColor: Color {
+        appearance == .light ? PomodoroActivityStyle.lightInk(for: display.phase) : display.titleColor
     }
 
     var body: some View {
@@ -225,7 +239,7 @@ struct PomodoroActivityHeadline: View {
         VStack(alignment: .leading, spacing: 1) {
             Text(title)
                 .font(titleFont)
-                .foregroundStyle(display.titleColor)
+                .foregroundStyle(titleColor)
             if let detail {
                 detail
                     .font(.footnote.weight(.medium))
@@ -236,7 +250,7 @@ struct PomodoroActivityHeadline: View {
 
     /// Paused keeps the phase's color on the round line.
     private var pausedText: Text {
-        Text("Paused").foregroundStyle(display.titleColor)
+        Text("Paused").foregroundStyle(titleColor)
     }
 
     private var pausedRoundText: Text {
@@ -254,6 +268,7 @@ struct PomodoroActivityFocusedTotal: View {
     var ink: Color? = nil
 
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+    @Environment(\.pomodoroActivityAppearance) private var appearance
 
     var body: some View {
         VStack(alignment: alignment, spacing: 0) {
@@ -273,7 +288,7 @@ struct PomodoroActivityFocusedTotal: View {
                 }
             }
             .monospacedDigit()
-            .foregroundStyle(ink ?? .white)
+            .foregroundStyle(ink ?? (appearance == .light ? PomodoroActivityStyle.lightPrimaryText : .white))
         }
         .lineLimit(1)
         .fixedSize()
@@ -282,7 +297,10 @@ struct PomodoroActivityFocusedTotal: View {
     }
 
     private var labelColor: Color {
-        isLuminanceReduced ? PomodoroActivityStyle.alwaysOnSecondaryText : PomodoroActivityStyle.secondaryText
+        if appearance == .light {
+            return PomodoroActivityStyle.lightSecondaryText
+        }
+        return isLuminanceReduced ? PomodoroActivityStyle.alwaysOnSecondaryText : PomodoroActivityStyle.secondaryText
     }
 
     /// Four digits, as in 10h 25m, are set a little smaller, as on Focus.
@@ -299,6 +317,14 @@ struct PomodoroLockScreenView: View {
     let display: PomodoroActivityDisplay
 
     @Environment(\.isActivityFullscreen) private var isActivityFullscreen
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+
+    /// The light card shows where iOS gives the card a light appearance, on a light wallpaper. iOS draws
+    /// the Always-On display dark, and the card keeps its dimmed dark look there.
+    private var isLight: Bool {
+        colorScheme == .light && !isLuminanceReduced
+    }
 
     var body: some View {
         Group {
@@ -306,12 +332,25 @@ struct PomodoroLockScreenView: View {
                 PomodoroStandByView(display: display)
             } else {
                 card
+                    .background {
+                        if isLight {
+                            PomodoroActivityStyle.lightCardSurface
+                        } else {
+                            // The charcoal iOS draws for the tint, at 0.75, so a light tint left over from a
+                            // light wallpaper still sits under dark gray. A quarter of the wallpaper shows through.
+                            Color(red: 17 / 255, green: 16 / 255, blue: 21 / 255)
+                                .opacity(0.75)
+                        }
+                    }
+                    .environment(\.pomodoroActivityAppearance, isLight ? .light : .dark)
             }
         }
-        // StandBy keeps the system's black background, which runs into the bezel and around the
-        // camera. iOS would stretch the card's charcoal across the whole screen.
-        .activityBackgroundTint(isActivityFullscreen ? nil : PomodoroActivityStyle.cardBackground)
-        .activitySystemActionForegroundColor(.white.opacity(0.85))
+        // The tint and the swipe-away button's text follow the appearance, so the light card's edge stays
+        // clean. On iOS 27 they aren't redrawn when the wallpaper changes, only on the app's next update;
+        // the surfaces the card paints keep the text readable meanwhile, and the button's tile and text go
+        // stale together. StandBy keeps the system's black background.
+        .activityBackgroundTint(isActivityFullscreen ? nil : (isLight ? PomodoroActivityStyle.lightCardSurface : PomodoroActivityStyle.cardBackground))
+        .activitySystemActionForegroundColor(isLight ? PomodoroActivityStyle.lightPrimaryText : .white.opacity(0.85))
     }
 
     private var card: some View {
@@ -326,7 +365,7 @@ struct PomodoroLockScreenView: View {
                 if !display.isFinished {
                     PomodoroActivityCountdown(display: display)
                         .font(.custom(PomodoroActivityStyle.numeralFontName, size: PomodoroActivityStyle.countdownSize).monospacedDigit())
-                        .foregroundStyle(.white)
+                        .foregroundStyle(isLight ? PomodoroActivityStyle.lightPrimaryText : .white)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }

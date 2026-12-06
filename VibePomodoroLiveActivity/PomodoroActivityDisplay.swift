@@ -148,6 +148,19 @@ struct PomodoroActivityDisplay {
     }
 }
 
+/// The palette the Lock Screen card draws with. On iOS 27 the card's appearance follows the wallpaper,
+/// not the system's Light or Dark setting: a light wallpaper gives it a light appearance, and a dark
+/// wallpaper or the Always-On display a dark one. The island and StandBy are always dark.
+enum PomodoroActivityAppearance {
+    case dark
+    case light
+}
+
+extension EnvironmentValues {
+    /// Set by the Lock Screen card. The island and StandBy keep the default.
+    @Entry var pomodoroActivityAppearance: PomodoroActivityAppearance = .dark
+}
+
 enum PomodoroActivityStyle {
     /// The countdown's face, as in the vessel on Focus.
     static let numeralFontName = "Didot-Bold"
@@ -209,6 +222,30 @@ enum PomodoroActivityStyle {
             return Color(red: 0.24, green: 0.31, blue: 0.37)
         case .longBreak:
             return Color(red: 0.22, green: 0.33, blue: 0.29)
+        }
+    }
+
+    // On a light wallpaper the card becomes a slice of the app's light Focus page: the page's near-white,
+    // a gray glass outline, the countdown in dark ink, and the phase names in darker shades of the phase
+    // colors. The liquid keeps the phase color, so the vessel stays the strongest color on the card.
+    /// The light card's surface. The card paints it over the fixed charcoal tint instead of changing the
+    /// tint: on iOS 27 a tint that changes with the appearance isn't redrawn when the wallpaper changes,
+    /// and switching to a dark wallpaper left a light tint behind white text until the app's next update.
+    /// The surface is redrawn with the text, so the two always match.
+    static let lightCardSurface = Color(red: 0.96, green: 0.96, blue: 0.97)
+    static let lightGlassStroke = Color(red: 0.24, green: 0.24, blue: 0.27).opacity(0.30)
+    static let lightSecondaryText = Color(red: 0.24, green: 0.24, blue: 0.27).opacity(0.75)
+    static let lightPrimaryText = Color(red: 0.22, green: 0.21, blue: 0.20)
+
+    /// Phase names and buttons on the light card: each phase color darkened to about 5:1 on the surface.
+    static func lightInk(for phase: PomodoroActivityPhase) -> Color {
+        switch phase {
+        case .focus:
+            return Color(red: 0.50, green: 0.38, blue: 0.17)
+        case .shortBreak:
+            return Color(red: 0.26, green: 0.42, blue: 0.54)
+        case .longBreak:
+            return Color(red: 0.23, green: 0.47, blue: 0.37)
         }
     }
 
