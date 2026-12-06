@@ -186,6 +186,32 @@ enum PomodoroActivityStyle {
         }
     }
 
+    // StandBy draws the Lock Screen view at twice its size. Measured on an iPhone 14 Pro, the view gets
+    // about 363 points across (iOS keeps about 64 screen points clear at each side), and its lowest
+    // 18 points or so fall under the home indicator and are cut off.
+    /// The vessel in StandBy: as tall as the visible height allows with a margin, and narrow enough that
+    /// Short Break still fits beside it on a 14 Pro.
+    static let standByVesselSize: CGFloat = 124
+    /// The countdown in StandBy's vessel, about as wide in the glass as on Focus.
+    static let standByCountdownSize: CGFloat = 36
+    static let standByFocusedTotalSize: CGFloat = 29
+    /// The phase in StandBy, a step below the card's. At the card's size Long Break and Short Break ended
+    /// about 11 points from the glass in the narrow canvas; this leaves about 25.
+    static let standByTitleFont = Font.headline
+
+    /// The liquid in StandBy: a darker shade of the phase color, as in the app's dark mode, so the digits
+    /// under the surface keep their contrast and the screen doesn't glow on a nightstand.
+    static func standByLiquid(for phase: PomodoroActivityPhase) -> Color {
+        switch phase {
+        case .focus:
+            return Color(red: 0.38, green: 0.30, blue: 0.17)
+        case .shortBreak:
+            return Color(red: 0.24, green: 0.31, blue: 0.37)
+        case .longBreak:
+            return Color(red: 0.22, green: 0.33, blue: 0.29)
+        }
+    }
+
     /// The phase colors from the app: Amber Gold, Soft Mist, Soft Jade.
     static func tint(for phase: PomodoroActivityPhase) -> Color {
         switch phase {

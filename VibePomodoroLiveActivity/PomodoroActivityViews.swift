@@ -13,6 +13,9 @@ import WidgetKit
 struct PomodoroActivityVessel: View {
     let display: PomodoroActivityDisplay
     var lineWidth: CGFloat = 1.2
+    /// The liquid's color where a presentation sets its own, as StandBy does. Nil uses the phase color,
+    /// or its Always-On shade.
+    var liquidColor: Color? = nil
 
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
@@ -20,7 +23,7 @@ struct PomodoroActivityVessel: View {
         let outline = BubbleGlassShape(phase: display.sessionPhase)
 
         ZStack {
-            liquid
+            PomodoroActivityLiquidBar(display: display, color: resolvedLiquidColor)
                 .mask(outline)
             outline
                 .stroke(
@@ -31,11 +34,22 @@ struct PomodoroActivityVessel: View {
         .accessibilityHidden(true)
     }
 
-    private var liquidColor: Color {
-        isLuminanceReduced ? PomodoroActivityStyle.alwaysOnLiquid(for: display.phase) : display.tint
+    private var resolvedLiquidColor: Color {
+        if let liquidColor {
+            return liquidColor
+        }
+        return isLuminanceReduced ? PomodoroActivityStyle.alwaysOnLiquid(for: display.phase) : display.tint
     }
+}
 
-    private var liquid: some View {
+/// The liquid's level as a system progress bar, turned upright and stretched across the frame, so iOS
+/// advances it from the step's interval. Masked to the outline it is the liquid. Drawn white, it also
+/// serves as a mask of where the liquid stands.
+struct PomodoroActivityLiquidBar: View {
+    let display: PomodoroActivityDisplay
+    let color: Color
+
+    var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
             // The liquid rises through the outline's own height. The breaks' wider outlines don't
@@ -47,7 +61,7 @@ struct PomodoroActivityVessel: View {
 
             fillBar
                 .progressViewStyle(.linear)
-                .tint(liquidColor)
+                .tint(color)
                 // A linear bar is about 4 points thick; stretch it across the vessel before turning it.
                 .frame(width: outlineBounds.height)
                 .scaleEffect(x: 1, y: max(1, size.width / 2.5), anchor: .center)
@@ -101,11 +115,14 @@ struct PomodoroActivityCountdown: View {
 struct PomodoroActivityControls: View {
     let display: PomodoroActivityDisplay
     var symbolSize: CGFloat = 16
+    /// One above the other, as beside the vessel in StandBy.
+    var stacked = false
 
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
     var body: some View {
-        HStack(spacing: 10) {
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 10))
+        layout {
             pauseResumeButton
             skipButton
         }
@@ -168,6 +185,8 @@ struct PomodoroActivityControls: View {
 /// session, the line drops focus where it doesn't fit, as in 10 of 10 blocks, rather than shrinking.
 struct PomodoroActivityHeadline: View {
     let display: PomodoroActivityDisplay
+    /// The phase's size. StandBy sets its own, one size for every state there.
+    var titleFont: Font = .title3.weight(.semibold)
 
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
@@ -205,7 +224,7 @@ struct PomodoroActivityHeadline: View {
     private func lines(title: String, detail: Text?) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(title)
-                .font(.title3.weight(.semibold))
+                .font(titleFont)
                 .foregroundStyle(display.titleColor)
             if let detail {
                 detail
@@ -230,17 +249,18 @@ struct PomodoroActivityHeadline: View {
 struct PomodoroActivityFocusedTotal: View {
     let parts: [FocusCompletionFormatting.DurationPart]
     let numeralSize: CGFloat
+    var alignment: HorizontalAlignment = .trailing
+    /// One color for the label and the numbers, as for the half under the surface in StandBy's vessel.
+    var ink: Color? = nil
 
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 0) {
+        VStack(alignment: alignment, spacing: 0) {
             Text("focused")
                 .font(.custom("Didot", size: numeralSize * 0.42).lowercaseSmallCaps())
                 .tracking(numeralSize * 0.06)
-                .foregroundStyle(
-                    isLuminanceReduced ? PomodoroActivityStyle.alwaysOnSecondaryText : PomodoroActivityStyle.secondaryText
-                )
+                .foregroundStyle(ink ?? labelColor)
 
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
@@ -253,12 +273,16 @@ struct PomodoroActivityFocusedTotal: View {
                 }
             }
             .monospacedDigit()
-            .foregroundStyle(.white)
+            .foregroundStyle(ink ?? .white)
         }
         .lineLimit(1)
         .fixedSize()
         // The headline's VoiceOver summary reads the total.
         .accessibilityHidden(true)
+    }
+
+    private var labelColor: Color {
+        isLuminanceReduced ? PomodoroActivityStyle.alwaysOnSecondaryText : PomodoroActivityStyle.secondaryText
     }
 
     /// Four digits, as in 10h 25m, are set a little smaller, as on Focus.
@@ -269,11 +293,28 @@ struct PomodoroActivityFocusedTotal: View {
 }
 
 /// The Lock Screen and Notification Center card. The vessel, headline, countdown and buttons are the
-/// expanded island's sizes, so the two read as the same object.
+/// expanded island's sizes, so the two read as the same object. In StandBy iOS shows this view full
+/// screen, and it lays itself out as the Focus page instead.
 struct PomodoroLockScreenView: View {
     let display: PomodoroActivityDisplay
 
+    @Environment(\.isActivityFullscreen) private var isActivityFullscreen
+
     var body: some View {
+        Group {
+            if isActivityFullscreen {
+                PomodoroStandByView(display: display)
+            } else {
+                card
+            }
+        }
+        // StandBy keeps the system's black background, which runs into the bezel and around the
+        // camera. iOS would stretch the card's charcoal across the whole screen.
+        .activityBackgroundTint(isActivityFullscreen ? nil : PomodoroActivityStyle.cardBackground)
+        .activitySystemActionForegroundColor(.white.opacity(0.85))
+    }
+
+    private var card: some View {
         HStack(alignment: .center, spacing: 12) {
             PomodoroActivityVessel(display: display, lineWidth: PomodoroActivityStyle.vesselLineWidth)
                 .frame(width: PomodoroActivityStyle.vesselSize, height: PomodoroActivityStyle.vesselSize)
@@ -304,5 +345,117 @@ struct PomodoroLockScreenView: View {
         // 375 points wide.
         .padding(.horizontal, 16)
         .padding(.vertical, 16)
+    }
+}
+
+/// StandBy, where the phone stands on a desk or a nightstand: the Focus page turned sideways. The phase
+/// sits at the left, the vessel holds the countdown in the middle, and the buttons stack at the right.
+/// iOS lays this out in about half the screen's points and draws it at twice the size.
+struct PomodoroStandByView: View {
+    let display: PomodoroActivityDisplay
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 0) {
+            // Both sides take an equal share, so the vessel stays in the middle.
+            PomodoroActivityHeadline(display: display, titleFont: PomodoroActivityStyle.standByTitleFont)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            PomodoroStandByVessel(display: display, size: PomodoroActivityStyle.standByVesselSize)
+            VStack {
+                if display.showsControls {
+                    PomodoroActivityControls(
+                        display: display,
+                        symbolSize: PomodoroActivityStyle.controlSymbolSize,
+                        stacked: true
+                    )
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        // iOS already keeps the sides clear, so a narrow margin leaves Short Break room beside the vessel.
+        .padding(.horizontal, 8)
+        // Lifts the row into the part above the home indicator, which iOS cuts off.
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// StandBy's vessel, as on Focus: the countdown, or after the session the focus total, sits in the glass
+/// at its middle, white above the surface and in the phase color below it. The liquid is a darker shade,
+/// as in the app's dark mode, so the half under the surface keeps its contrast.
+struct PomodoroStandByVessel: View {
+    let display: PomodoroActivityDisplay
+    let size: CGFloat
+
+    var body: some View {
+        // The broad long-break outline sits low in its square frame, so digits at the frame's middle
+        // looked high in it. Each outline is lifted until its own middle meets the digits, which stay in
+        // the middle of the screen. The summary uses the long-break outline too.
+        let lift = outlineBounds.midY - size / 2
+
+        ZStack {
+            PomodoroActivityVessel(
+                display: display,
+                lineWidth: PomodoroActivityStyle.vesselLineWidth,
+                liquidColor: PomodoroActivityStyle.standByLiquid(for: display.phase)
+            )
+            .offset(y: -lift)
+            // The same text twice: once above the surface and once below, cut by the bar that draws the
+            // liquid, so the line between them rises with it.
+            inset(ink: .white)
+                .mask(airMask.offset(y: -lift))
+            inset(ink: display.titleColor)
+                .mask(liquidMask.offset(y: -lift))
+        }
+        .frame(width: size, height: size)
+    }
+
+    private var outlineBounds: CGRect {
+        BubbleGlassShape(phase: display.sessionPhase)
+            .path(in: CGRect(x: 0, y: 0, width: size, height: size))
+            .boundingRect
+    }
+
+    private func inset(ink: Color) -> some View {
+        Group {
+            if let parts = display.focusedTotalParts {
+                PomodoroActivityFocusedTotal(
+                    parts: parts,
+                    numeralSize: PomodoroActivityStyle.standByFocusedTotalSize,
+                    alignment: .center,
+                    ink: ink
+                )
+            } else {
+                PomodoroActivityCountdown(display: display)
+                    .font(.custom(PomodoroActivityStyle.numeralFontName, size: PomodoroActivityStyle.standByCountdownSize).monospacedDigit())
+                    .foregroundStyle(ink)
+                    // A running timer text takes the whole width it's offered; centering keeps 2:51 in
+                    // the middle of the glass like 12:28.
+                    .multilineTextAlignment(.center)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .padding(.horizontal, size * 0.1)
+            }
+        }
+        .frame(width: size, height: size)
+    }
+
+    /// Where the liquid stands, as an alpha mask. The bar is drawn white on black; strong contrast pushes
+    /// the system's faint track to black, and luminance becomes alpha.
+    private var liquidMask: some View {
+        PomodoroActivityLiquidBar(display: display, color: .white)
+            .background(Color.black)
+            .compositingGroup()
+            .contrast(4)
+            .luminanceToAlpha()
+    }
+
+    /// Everything above the liquid: the same mask, inverted.
+    private var airMask: some View {
+        PomodoroActivityLiquidBar(display: display, color: .white)
+            .background(Color.black)
+            .compositingGroup()
+            .contrast(4)
+            .colorInvert()
+            .luminanceToAlpha()
     }
 }

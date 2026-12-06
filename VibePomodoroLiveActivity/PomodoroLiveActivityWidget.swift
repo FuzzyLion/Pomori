@@ -5,9 +5,8 @@ import WidgetKit
 struct PomodoroLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: PomodoroActivityAttributes.self) { context in
+            // The view sets its own background tint, which StandBy leaves to the system.
             PomodoroLockScreenView(display: PomodoroActivityDisplay(state: context.state, isStale: context.isStale))
-                .activityBackgroundTint(PomodoroActivityStyle.cardBackground)
-                .activitySystemActionForegroundColor(.white.opacity(0.85))
         } dynamicIsland: { context in
             let display = PomodoroActivityDisplay(state: context.state, isStale: context.isStale)
 
