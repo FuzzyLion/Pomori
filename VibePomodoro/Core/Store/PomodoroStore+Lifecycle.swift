@@ -20,8 +20,18 @@ extension PomodoroStore {
         }
 
         syncStepBoundaryTimer()
-        // Coming to the front ends a finished session's card; the summary is on Focus.
+        // Coming to the front ends a finished session's card; the summary is on Focus. Leaving the
+        // front retires a paused step's card.
         syncLiveActivity()
+
+        if phase == .background {
+            // iOS may suspend the app right after this; the card must reach the system first.
+            let backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Live Activity")
+            Task {
+                await liveActivityCoordinator.waitForPendingUpdates()
+                UIApplication.shared.endBackgroundTask(backgroundTask)
+            }
+        }
     }
 
     func startNewSession() {

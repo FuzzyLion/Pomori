@@ -215,6 +215,41 @@ struct LiveActivityTests {
         #expect(afterOpening == nil)
     }
 
+    // MARK: - A paused card's lifetime
+
+    @Test func pausedCardRetiresWhenTheAppLeavesTheFront() throws {
+        let harness = makeHarness(start: .now.addingTimeInterval(-60))
+
+        harness.store.togglePrimaryAction()
+        let pausedInFront = try #require(harness.coordinator.syncedPlans.last)
+        #expect(pausedInFront.state?.isPaused == true)
+        #expect(pausedInFront.retires == false)
+
+        // The app switcher makes the app inactive before it can be quit there.
+        harness.store.handleScenePhaseChange(.inactive)
+        let leaving = try #require(harness.coordinator.syncedPlans.last)
+        #expect(leaving.state == pausedInFront.state)
+        #expect(leaving.retires)
+
+        harness.store.handleScenePhaseChange(.active)
+        #expect(harness.coordinator.syncedPlans.last?.retires == false)
+    }
+
+    @Test func pauseFromTheCardRetiresItAndResumeBringsItBack() async throws {
+        let harness = makeHarness(start: .now.addingTimeInterval(-60))
+        let sessionID = try #require(harness.store.activeSession?.id.uuidString)
+        harness.store.handleScenePhaseChange(.background)
+        #expect(harness.coordinator.syncedPlans.last?.retires == false)
+
+        await harness.store.performLiveActivityCommand(.pause, sessionID: sessionID, expectedStepIndex: nil)
+        #expect(harness.coordinator.syncedPlans.last?.retires == true)
+
+        await harness.store.performLiveActivityCommand(.resume, sessionID: sessionID, expectedStepIndex: nil)
+        let resumed = try #require(harness.coordinator.syncedPlans.last)
+        #expect(resumed.state?.isPaused == false)
+        #expect(resumed.retires == false)
+    }
+
     // MARK: - Helpers
 
     private var twoRoundSettings: PomodoroSettings {
@@ -269,11 +304,15 @@ struct LiveActivityTests {
     }
 
     private final class RecordingLiveActivityCoordinator: PomodoroLiveActivityCoordinating {
-        private(set) var syncedStates: [PomodoroActivityAttributes.ContentState?] = []
+        private(set) var syncedPlans: [PomodoroLiveActivityPlan] = []
 
-        func sync(session: SessionSnapshot?, now: Date, showsCompletion: Bool) {
-            syncedStates.append(
-                PomodoroLiveActivityContent.state(for: session, now: now, showsCompletion: showsCompletion)
+        var syncedStates: [PomodoroActivityAttributes.ContentState?] {
+            syncedPlans.map(\.state)
+        }
+
+        func sync(session: SessionSnapshot?, now: Date, isAppInFront: Bool) {
+            syncedPlans.append(
+                PomodoroLiveActivityContent.plan(for: session, now: now, isAppInFront: isAppInFront)
             )
         }
 

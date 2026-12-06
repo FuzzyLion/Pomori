@@ -13,12 +13,13 @@ extension PomodoroStore: PomodoroLiveActivityCommandHandling {
     }
 
     /// A finished session keeps its card, with the summary, only while the app isn't in front.
-    /// Opening the app shows the summary there, so the card ends.
+    /// Opening the app shows the summary there, so the card ends. A paused step's card retires when
+    /// the app leaves the front, so it can't outlive the app.
     func syncLiveActivity() {
         liveActivityCoordinator.sync(
             session: activeSession,
             now: .now,
-            showsCompletion: currentScenePhase != .active
+            isAppInFront: currentScenePhase == .active
         )
     }
 

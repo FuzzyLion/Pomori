@@ -159,7 +159,10 @@ struct PomodoroActivityControls: View {
     @ViewBuilder
     private var pauseResumeButton: some View {
         // The intent carries the state the button asks for: Resume while paused, Pause while running.
-        if #available(iOS 27.0, *) {
+        // Outside the app a paused card has ended and can't change, so a tap on it has to start a new
+        // card. Only a Live Activity intent lets the app do that from the background, at about 2 s a
+        // tap instead of 0.1 s.
+        if #available(iOS 27.0, *), !isPaused {
             Button(intent: SetPomodoroTimerRunningIntent(sessionID: display.state.sessionID, value: isPaused)) {
                 pauseResumeLabel
             }
@@ -172,7 +175,8 @@ struct PomodoroActivityControls: View {
 
     @ViewBuilder
     private var skipButton: some View {
-        if #available(iOS 27.0, *) {
+        // Skip on a paused card is answered with a new card too, as above.
+        if #available(iOS 27.0, *), !isPaused {
             Button(intent: SkipPomodoroStepIntent(sessionID: display.state.sessionID, expectedStepIndex: display.stepIndex)) {
                 skipLabel
             }

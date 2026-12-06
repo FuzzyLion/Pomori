@@ -26,7 +26,8 @@ protocol PomodoroLiveActivityCommandHandling: Sendable {
 // tap. On the iOS 27.2 simulator that took 1.5 to 2.3 s before the app saw the command, and the iPhone
 // felt the same. A plain intent restricted to the main app is connected to the app directly: about
 // 0.1 s while the app is suspended. Updating an existing activity from the background needs nothing
-// more; only starting one would.
+// more. Starting one does, and a paused card needs that: outside the app it has ended, so a tap on it is
+// answered with a new card. Paused cards use the Live Activity intents in the iOS 26 section.
 
 /// Pause or Resume. It carries the running state the button asks for, so a second tap before the card
 /// updates repeats the request instead of undoing it.
@@ -93,7 +94,8 @@ nonisolated struct SkipPomodoroStepIntent: AppIntent {
 // MARK: - iOS 26
 
 /// The iOS 26 form of `SetPomodoroTimerRunningIntent`. Execution targets don't exist there, so the
-/// intent has to be a `LiveActivityIntent` to run in the app, with the slower runner launch.
+/// intent has to be a `LiveActivityIntent` to run in the app, with the slower runner launch. On iOS 27
+/// a paused card uses it too: the runner lets the app start a new card from the background.
 nonisolated struct LegacySetPomodoroTimerRunningIntent: SetValueIntent, LiveActivityIntent {
     static let title: LocalizedStringResource = "Pause or Resume Timer"
     static let description = IntentDescription("Pauses or resumes the current Pomori step.")
@@ -121,7 +123,7 @@ nonisolated struct LegacySetPomodoroTimerRunningIntent: SetValueIntent, LiveActi
     }
 }
 
-/// The iOS 26 form of `SkipPomodoroStepIntent`.
+/// The iOS 26 form of `SkipPomodoroStepIntent`, and Skip on a paused card on iOS 27.
 nonisolated struct LegacySkipPomodoroStepIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Skip Step"
     static let description = IntentDescription("Skips the Pomori step the Live Activity shows.")
