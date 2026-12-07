@@ -67,16 +67,14 @@ nonisolated struct PomodoroActivityAttributes: ActivityAttributes {
         }
 
         /// What a card drawn at `now` carries while the session runs: the step running then and the ones
-        /// after it, up to `PomodoroActivityAttributes.carriedLayerCount` layers, each shown only during its
-        /// own time. When the session's end falls within them, the last layer is the summary. Empty while
-        /// paused, after the session, or once the schedule has run out.
+        /// after it, as many as `carriedSteps(in:from:)` allows, each shown only during its own time. When
+        /// the session's end falls within them, the last layer is the summary. Empty while paused, after
+        /// the session, or once the schedule has run out.
         func layers(at now: Date) -> [CardLayer] {
             let schedule = schedule
             guard let current = schedule.firstIndex(where: { now < $0.interval.upperBound }) else { return [] }
 
-            let remaining = schedule.count - current
-            let carriesSummary = remaining < PomodoroActivityAttributes.carriedLayerCount
-            let stepCount = min(remaining, PomodoroActivityAttributes.carriedLayerCount)
+            let (stepCount, carriesSummary) = Self.carriedSteps(in: schedule, from: current)
             var layers: [CardLayer] = []
             for offset in 0..<stepCount {
                 let step = schedule[current + offset]
@@ -107,7 +105,23 @@ nonisolated struct PomodoroActivityAttributes: ActivityAttributes {
         var staleDate: Date? {
             let schedule = schedule
             guard !schedule.isEmpty else { return nil }
-            return schedule[min(PomodoroActivityAttributes.carriedLayerCount, schedule.count) - 1].interval.upperBound
+            return schedule[Self.carriedSteps(in: schedule, from: 0).count - 1].interval.upperBound
+        }
+
+        /// How many steps a card drawn during `schedule[current]` carries, and whether the summary takes
+        /// the slot after them: `PomodoroActivityAttributes.carriedLayerCount` slots, or
+        /// `twoPhaseLayerCount` when that many steps share two phases.
+        private static func carriedSteps(in schedule: [ScheduledStep], from current: Int) -> (count: Int, carriesSummary: Bool) {
+            let remaining = schedule.count - current
+            let slots = PomodoroActivityAttributes.carriedLayerCount
+            if remaining < slots {
+                return (remaining, true)
+            }
+            let wide = PomodoroActivityAttributes.twoPhaseLayerCount
+            if remaining >= wide, Set(schedule[current..<(current + wide)].map(\.phase)).count <= 2 {
+                return (wide, false)
+            }
+            return (slots, false)
         }
     }
 
@@ -121,9 +135,15 @@ nonisolated struct PomodoroActivityAttributes: ActivityAttributes {
     /// rejects a card whose drawing passes about 2 MB, and a rejected card shows nothing at all. Measured
     /// on the iOS 27.2 simulator, with the slots sharing what repeats (`PomodoroActivityShared`): four
     /// take 1.48 MB, 1.69 MB with all three phases, five 1.78 MB, and six 2.03 MB, rejected. The largest
-    /// text size and the Pro Max's wider card measured about the same. Two drawings of four cover the
-    /// eight steps of a default session.
+    /// text size and the Pro Max's wider card measured about the same.
     static let carriedLayerCount = 4
+
+    /// How many slots a card draws when that many steps in a row share two phases, as focus blocks and
+    /// short breaks do. Two phases share their outlines, names and buttons, so the fifth slot adds only a
+    /// step's liquid and countdown. A default session's first drawing then reaches its third focus block,
+    /// and the redraw carries the other three steps and the summary, so a session the app never sees
+    /// still ends on its summary.
+    static let twoPhaseLayerCount = 5
 
     /// A step on a running session's schedule.
     nonisolated struct ScheduledStep: Hashable, Sendable {

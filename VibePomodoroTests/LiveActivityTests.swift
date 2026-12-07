@@ -57,15 +57,30 @@ struct LiveActivityTests {
         try expectCardFollowsEngine(session, sentAt: resumed, through: start.addingTimeInterval(80 * 60))
     }
 
-    @Test func twoDrawingsCoverEveryStepOfADefaultSession() throws {
+    @Test func twoDrawingsCoverADefaultSessionAndItsSummary() throws {
         let start = Date(timeIntervalSince1970: 10_000)
         var session = SessionSnapshot.makeNew(settings: .default, now: start)
         _ = PomodoroEngine.startOrResume(session: &session, now: start)
         #expect(session.steps.count == 8)
 
-        // Eight steps fill both drawings, so the last one keeps its countdown until the app runs.
+        // Sent at the start, the card carries the first five steps, all focus blocks and short breaks,
+        // and the redraw the last three and the summary.
+        let state = try #require(PomodoroLiveActivityContent.state(for: session, now: start))
+        #expect(state.layers(at: start).compactMap(\.step?.stepIndex) == [0, 1, 2, 3, 4])
+        let staleDate = try #require(state.staleDate)
+        let redraw = state.layers(at: staleDate)
+        #expect(redraw.compactMap(\.step?.stepIndex) == [5, 6, 7])
+        #expect(redraw.count == 4)
+
+        // Wherever the app last sent the card, it follows the session to the summary without the app.
         let end = start.addingTimeInterval(130 * 60)
-        try expectCardFollowsEngine(session, sentAt: start, through: end.addingTimeInterval(-1))
+        var sent = start
+        while sent < end {
+            var seen = session
+            _ = PomodoroEngine.reconcile(session: &seen, now: sent)
+            try expectCardFollowsEngine(seen, sentAt: sent, through: end.addingTimeInterval(10 * 60))
+            sent = sent.addingTimeInterval(5 * 60)
+        }
     }
 
     /// Checks every half minute that the card shows exactly the step the engine is on, or the summary
