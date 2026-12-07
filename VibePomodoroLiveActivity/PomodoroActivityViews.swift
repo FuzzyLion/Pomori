@@ -616,13 +616,17 @@ struct PomodoroLockScreenView: View {
 /// StandBy, where the phone stands on a desk or a nightstand: the Focus page turned sideways. The phase
 /// sits at the left, the vessel holds the countdown in the middle, and the buttons stack at the right.
 /// iOS lays this out in about half the screen's points and draws it at twice the size.
+///
+/// Like the card, it carries the steps after the current one as layers and moves through them without
+/// the app. iOS keeps a card's drawing as a description of its views, not as pixels, so twice the size
+/// doesn't make it larger.
 struct PomodoroStandByView: View {
     let display: PomodoroActivityDisplay
 
-    /// StandBy draws the card at twice the size, so layers would cost about four times as much. It shows
-    /// the step running when the card is drawn.
     var body: some View {
-        layout(display.pinnedToCurrentStep)
+        PomodoroActivityWithSummary(display: display) { display in
+            layout(display)
+        }
     }
 
     private func layout(_ display: PomodoroActivityDisplay) -> some View {
@@ -654,6 +658,25 @@ struct PomodoroStandByView: View {
 /// at its middle, white above the surface and in the phase color below it. The liquid is a darker shade,
 /// as in the app's dark mode, so the half under the surface keeps its contrast.
 struct PomodoroStandByVessel: View {
+    let display: PomodoroActivityDisplay
+    let size: CGFloat
+
+    var body: some View {
+        if display.stepLayers.isEmpty {
+            StepVessel(display: display, size: size)
+        } else {
+            // Each step's liquid and digits follow its own interval, and its outline sits at its own
+            // phase's lift, so the whole vessel is drawn once per step. An outline costs little next to
+            // the text.
+            PomodoroActivityShared(display: display, key: \.stepIndex) { step in
+                StepVessel(display: step, size: size)
+            }
+        }
+    }
+}
+
+/// StandBy's vessel for one step, or for the summary.
+private struct StepVessel: View {
     let display: PomodoroActivityDisplay
     let size: CGFloat
 

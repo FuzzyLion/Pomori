@@ -99,17 +99,6 @@ struct PomodoroActivityDisplay {
         return groups
     }
 
-    /// The card pinned to the step running when it's drawn, with no layers: StandBy draws the card at
-    /// twice the size, where layers would cost too much.
-    var pinnedToCurrentStep: PomodoroActivityDisplay {
-        guard layer == nil, let current = stepLayers.first?.layer?.step else { return self }
-        return PomodoroActivityDisplay(
-            state: state,
-            now: now,
-            layer: PomodoroActivityAttributes.CardLayer(step: current, shownFrom: nil, shownUntil: nil)
-        )
-    }
-
     /// What the session recorded, shown once it has ended.
     var summary: PomodoroActivityAttributes.SessionSummary? {
         isFinished ? state.summary : nil
