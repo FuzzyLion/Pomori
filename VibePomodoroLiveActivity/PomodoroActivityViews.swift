@@ -236,14 +236,28 @@ struct PomodoroActivityWindowSwitches: ViewModifier {
 /// An alpha mask that turns on, or off, at a date. It is a system progress bar over a moment from that
 /// date, so iOS sweeps it across from left to right without the app; drawn white on black with strong
 /// contrast, like the StandBy vessel's mask, its faint track drops out.
+///
+/// On the dimmed and Always-On display iOS doesn't animate. It draws frames ahead for set moments and
+/// shows each until the next, often a minute later. On an iPhone 14 Pro one of them landed about 0.2 s
+/// into the sweep, and the Lock Screen showed half of Focus and half of Short Break for that minute. So
+/// in dim light the switch is a jump that is over by its date: every frame from then on has the new step.
 struct PomodoroActivityTimeSwitch: View {
     let date: Date
     let turnsOn: Bool
 
+    @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+
+    private var interval: ClosedRange<Date> {
+        if isLuminanceReduced {
+            return date.addingTimeInterval(-PomodoroActivityStyle.alwaysOnStepSwitchDuration)...date
+        }
+        return date...date.addingTimeInterval(PomodoroActivityStyle.stepSwitchDuration)
+    }
+
     var body: some View {
         GeometryReader { proxy in
             ProgressView(
-                timerInterval: date...date.addingTimeInterval(PomodoroActivityStyle.stepSwitchDuration),
+                timerInterval: interval,
                 countsDown: false
             ) {
                 EmptyView()

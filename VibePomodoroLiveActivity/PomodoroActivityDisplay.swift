@@ -288,6 +288,8 @@ enum PomodoroActivityStyle {
     static let focusedTotalSize: CGFloat = 26
     /// How long one step takes to sweep over the one before when a step ends.
     static let stepSwitchDuration: TimeInterval = 0.4
+    /// The same switch on the dimmed or Always-On display: a jump, over by the time the step ends.
+    static let alwaysOnStepSwitchDuration: TimeInterval = 0.01
 
     // On the Always-On display the card keeps its layout and only its light goes down: the liquid and the
     // glass dim, the buttons show as unavailable, and the secondary text recedes. The phase name and
