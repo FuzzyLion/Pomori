@@ -21,7 +21,7 @@ extension PomodoroStore {
 
         syncStepBoundaryTimer()
         // Coming to the front ends a finished session's card; the summary is on Focus. Leaving the
-        // front retires a paused step's card.
+        // front retires a paused step's card, after a short hold in the Dynamic Island.
         syncLiveActivity()
 
         if phase == .background {

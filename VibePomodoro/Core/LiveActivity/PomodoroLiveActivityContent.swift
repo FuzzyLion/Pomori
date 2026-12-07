@@ -3,8 +3,8 @@ import Foundation
 /// What the Live Activity should be: what it shows, and whether it retires.
 struct PomodoroLiveActivityPlan: Equatable {
     var state: PomodoroActivityAttributes.ContentState?
-    /// A paused step while the app isn't in front. The card ends now, so it leaves the Dynamic Island,
-    /// and iOS takes it off the Lock Screen later by itself.
+    /// A paused step while the app isn't in front. The card stays live, and in the Dynamic Island, while
+    /// the app can still end it, then ends, and iOS takes it off the Lock Screen later by itself.
     var retires: Bool
 }
 
@@ -15,7 +15,7 @@ struct PomodoroLiveActivityPlan: Equatable {
 enum PomodoroLiveActivityContent {
     /// Whether the app is in front decides two things the session can't: a finished session keeps its
     /// card only while the app is away, and a paused step's card retires once the app leaves the
-    /// front. Nothing runs the app after that, so a paused card that stayed live would stay for hours.
+    /// front. Soon nothing runs the app, so a paused card that stayed live would stay for hours.
     static func plan(
         for session: SessionSnapshot?,
         now: Date,
