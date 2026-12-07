@@ -1,6 +1,6 @@
 # Screenshot gallery
 
-The 21 app screenshots are untouched simulator captures from an iPhone 18 Pro on iOS 27.2, taken on 18 November 2026. The six [Live Activity](#live-activity) images come from the same simulator on 5 December 2026 and are cropped. The sessions and history in them are generated test data. The [README](../../README.md) and the [design notes](../design-notes.md) each use a few of them.
+The 21 app screenshots are untouched simulator captures from an iPhone 18 Pro on iOS 27.2, taken on 18 November 2026. The nine [Live Activity](#live-activity) images come from the same simulator on 5 and 7 December 2026 and are cropped, except StandBy, which is a full screenshot from my iPhone 14 Pro. The sessions and history in them are generated test data. The [README](../../README.md) and the [design notes](../design-notes.md) each use a few of them.
 
 ## Capture environment
 
@@ -94,6 +94,18 @@ These come from revision `c1df8b94a663`, launched with the same suite, language 
 The running Focus images use `focus-2-0.5-running`, so their countdowns differ. The paused short break uses `shortBreak-1-0.5`. For the summary I launched `longBreak-4-0.5`, went to the home screen and tapped Skip in the expanded island, which ended the session while the app was in the background.
 
 The expanded islands were captured with a home screen folder open, which blurs the icons behind them. Without it, the edges of the top row of icons showed under the island.
+
+The Always-On and light-card images come from revision `e756c3a34e7d` on 7 December 2026, with the same fixture. The card takes its light or dark look from the wallpaper, and these use a light emoji wallpaper with bees and clouds. Locking the simulator once from the running app shows the Always-On render, and Home from there shows the awake Lock Screen. The simulator doesn't dim the wallpaper the way a phone does, and it can't show StandBy.
+
+| Always-On · running Focus | Lock Screen · light wallpaper |
+| :---: | :---: |
+| <img src="live-activity-always-on.png" alt="Always-On Lock Screen card for a running Focus step in round 2 of 4, with a deeper amber liquid, 12 and dashes for the seconds, and grayed-out Pause and Skip buttons" width="360"> | <img src="live-activity-lock-screen-light.png" alt="Light Lock Screen card on a light wallpaper for a running Focus step in round 2 of 4, with 11:54 left and Pause and Skip buttons" width="360"> |
+
+So the StandBy image comes from my iPhone 14 Pro on iOS 27.2.1, running a Debug build of the same revision with the same fixture in its own suite. I locked the phone, put it on its side on a charger and tapped the Live Activity to fill the screen. The image is the whole screen, 2556 × 1179 pixels, uncropped.
+
+| StandBy · running Focus |
+| :---: |
+| <img src="live-activity-standby.png" alt="StandBy on an iPhone 14 Pro, with Focus and Round 2 of 4 at the left, a half-full amber vessel with 11:42 across the waterline, white above it and amber below, and Pause and Skip stacked at the right" width="720"> |
 
 ## Reproduce the captures
 
@@ -205,6 +217,8 @@ Then go to the home screen with Device > Home. After a few seconds the session s
 | `live-activity-expanded-paused` | `shortBreak-1-0.5`, Home, open a folder, expand | `1170:446:18:18` |
 | `live-activity-compact` | `focus-2-0.5-running`, Home | `603:158:323:18` |
 | `live-activity-compact-complete` | `longBreak-4-0.5`, Home, expand, Skip | `485:158:359:18` |
+| `live-activity-always-on` | `focus-2-0.5-running`, Device > Lock, with the app in front | `1138:402:34:1836` |
+| `live-activity-lock-screen-light` | `focus-2-0.5-running` on a light wallpaper, Device > Lock, then Home | `1170:410:18:1853` |
 
 Crop the full 1206 × 2622 capture with ffmpeg, for example:
 
@@ -214,6 +228,18 @@ ffmpeg -i lock-screen-full.png -vf "crop=1170:406:18:1854" \
 ```
 
 These offsets fit this simulator with nothing else on the Lock Screen. If the card or the island sits elsewhere, measure it again.
+
+StandBy needs a phone. Unlock it, launch the fixture with `devicectl`, then lock the phone, put it on its side on a charger, tap the Live Activity and take the screen. `PHONE_ID` comes from `xcrun devicectl list devices`.
+
+```bash
+xcrun devicectl device process launch --device "$PHONE_ID" --terminate-existing \
+  --environment-variables '{"VIBE_DEFAULTS_SUITE":"Qi.VibePomodoro.DocsStandBy1","VIBE_UI_TESTING":"1","VIBE_FOCUS_FIXTURE":"focus-2-0.5-running","VIBE_NOTIFICATION_PERMISSION":"allowed"}' \
+  "$BUNDLE_ID"
+xcrun devicectl device capture screenshot --device "$PHONE_ID" \
+  --destination docs/screenshots/live-activity-standby.png
+```
+
+I leave out `--reset-vibe-store` on a phone. A suite name that was never used is empty anyway, and if the suite didn't apply, the reset would clear the phone's own sessions. Opening the app normally afterwards ends the test card.
 
 Afterwards, check the images, their size and the Markdown paths, then clear the status-bar override:
 
