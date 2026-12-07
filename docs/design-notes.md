@@ -105,17 +105,37 @@ The buttons run in the app, which stays the only owner of the session. Before it
 | Button | What it does |
 | --- | --- |
 | Pause / Resume | Asks for the state the button shows, so a second tap before the card updates doesn't undo the first. |
-| Skip | Skips only the step the card showed. If that step has already ended, the app catches up and ignores the skip. |
+| Skip | Skips the step that's running when the tap arrives, or the paused one. A tap within a second after a step changed by itself was meant for the step before, so the app ignores it. |
 
-A tap plays no sound or haptic. At first each tap took about two seconds, because iOS started a separate helper process for every tap. On iOS 27 the buttons go straight to the app, and a tap reaches a suspended app in about 0.1 s.
+A tap plays no sound or haptic. At first each tap took about two seconds, because iOS started a separate helper process for every tap. On iOS 27 the buttons go straight to the app, and a tap reaches a suspended app in about 0.1 s. A paused card still goes through the helper. Once I've left the app, that card has ended or is about to, so a tap on it may have to start a new card, and from the background iOS only allows that through the helper.
 
-While the app is suspended, it can't run when a step ends, so the card can't change phase by itself. The notification still marks the change. The card also carries the next step, and iOS switches to it once it marks the card as out of date at the end of the step. iOS doesn't promise when that happens. In the simulator it waited at least two minutes after the card's last update, so a 30-second test step sat at 0:00 for about a minute and a half. The card only knows one step ahead. When that step ends too, it stays at 0:00 until I open the app or tap a button.
+While the app is suspended or quit, the card still moves through the session. A running session moves on by the clock, so the card draws the next steps ahead of time, stacked, and shows each only during its own step. At a step's end a system progress bar sweeps the next one in from left to right in 0.4 seconds. The first version only knew one step ahead and then sat at 0:00 until I opened the app.
+
+iOS limits how much a card may draw to about 2 MB, and a card over that shows nothing at all, not even in the island. Text costs the most, so the steps share what repeats. Each phase's outline, name and buttons are drawn once, and only the liquid and the countdown once per step. A card carries four steps, or five when they're only focus blocks and short breaks. When the last of them ends, iOS draws the card once more, from that moment, and only once. Two drawings cover a default session of four rounds and its summary. The notification still marks every change.
+
+A paused step has no end, so nothing would take its card away while the app is suspended, and iOS only removes a card after eight hours. So when a step is paused and the app isn't in front, the app ends the card itself. It waits as long as iOS lets it run in the background, two minutes at most, so the island keeps the paused card for a moment. Ending it the moment I left felt abrupt on the phone. After that the card stays on the Lock Screen until 15 minutes after I left.
 
 If the session ends while I'm away, because the long break ran out or I skipped it from the card, the card stays and shows the summary. It reads like the one on Focus, with the focus blocks and the total under FOCUSED, and the vessel sits just below the rim if I hit the plan. The title is just Complete, because Session complete doesn't fit next to the vessel. In the compact island it sits next to a checkmark. Opening the app ends the card, because the summary is there. A session I finish in the app ends it right away. If I swipe the card away, it stays gone until the app restarts or a new session begins.
 
 | Lock Screen | Compact island |
 | :---: | :---: |
 | <img src="screenshots/live-activity-lock-screen-complete.png" alt="Lock Screen card after the session ended, reading Complete, 4 of 4 focus blocks, and FOCUSED 1h 40m beside a nearly full jade vessel" width="360"> | <img src="screenshots/live-activity-compact-complete.png" alt="Compact Dynamic Island with the jade long-break vessel and a checkmark" width="149"> |
+
+On the Always-On display the card keeps its layout and turns its light down. The liquid takes a deeper shade of the phase color, the glass and the round line dim, and the buttons look unavailable, which is what the HIG asks for there. iOS updates the countdown once a minute and shows the seconds as dashes. I tried counting down in whole minutes instead, but every format I found read "-12 min", spelled out "12 minutes", which doesn't fit, or got dashed too.
+
+The dimmed display doesn't animate. iOS draws its frames ahead and shows each until the next, often a minute later. On my iPhone 14 Pro one of them caught a step switch halfway, and the card showed half Focus and half Short Break for a minute. In dim light the switch is now a jump that's over when the step ends.
+
+On iOS 27 the card's look follows the wallpaper, not Light or Dark mode. On a light wallpaper the card is light, with the app's page color behind it and darker phase colors for the titles and buttons. iOS only updates a card's tint when the app sends something new, so after a wallpaper change the old tint would stay for the rest of the step. The card paints its own surface instead, and that follows the wallpaper right away.
+
+| Always-On | Light wallpaper |
+| :---: | :---: |
+| <img src="screenshots/live-activity-always-on.png" alt="Always-On Lock Screen card for a running Focus step in round 2 of 4, with a deeper amber liquid, 12 and dashes for the seconds, and grayed-out Pause and Skip buttons" width="360"> | <img src="screenshots/live-activity-lock-screen-light.png" alt="Light Lock Screen card on a light wallpaper for a running Focus step in round 2 of 4, with 11:54 left and Pause and Skip buttons" width="360"> |
+
+In StandBy, with the phone on its side at a charger, iOS shows the card full screen at twice the size. There it lays itself out like the Focus page turned sideways. The phase and the round sit at the left, the vessel in the middle with the countdown at the waterline, white above the surface and in the phase color below it, and the buttons stack at the right, all on StandBy's own black. The broad long-break outline sits low in its frame, so each outline is lifted until its middle meets the digits. The title is a size smaller than on the card, because Long Break crowded the glass. StandBy moves through the steps the same way as the card.
+
+| StandBy |
+| :---: |
+| <img src="screenshots/live-activity-standby.png" alt="StandBy on an iPhone 14 Pro, with Focus and Round 2 of 4 at the left, a half-full amber vessel with 11:42 across the waterline, white above it and amber below, and Pause and Skip stacked at the right" width="720"> |
 
 ## Settings
 
@@ -135,10 +155,10 @@ The app icon uses the same three outlines. Nested, they read as a target or an e
 
 ## What isn't done yet
 
-- I haven't measured rendering, heat or energy use on a real iPhone 14 Pro. Haptics, sounds, lock-screen notifications and the Live Activity still need checking on a device. Performance with a long history isn't measured either.
+- I haven't measured rendering, heat or energy use on a real iPhone 14 Pro. Haptics, sounds and lock-screen notifications still need checking on a device. Performance with a long history isn't measured either.
 - SwiftData and iCloud sync aren't there yet. I want the time accounting and storage settled first, and the migration has to keep the accounting, deduplication and history clearing intact. iCloud would only cover finished sessions and some settings, never a running timer.
 - Send Feedback and Share App are placeholders that say Soon.
-- The Live Activity is a first pass. I haven't designed its Always-On, StandBy or light look yet. On Always-On, iOS shows its seconds as dashes.
+- On the Live Activity, a paused card's buttons take about two seconds, and the summary card stays until I open the app, because ending it without the app would need a push from a server. A session of more than four rounds that the app never sees stops at 0:00 before its end, since two drawings don't reach that far. The first tap after a step switched by itself lights up a layer I can't see, so the button seems not to react, although the tap works.
 - The native macOS experiment is shelved.
 - Imported sounds, advanced analytics and more elaborate reminder rules aren't implemented.
 - An interface built around animated numerals is still just an idea. The vessels stay until I pick a different direction.

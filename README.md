@@ -91,7 +91,7 @@ VibePomodoroLiveActivity/      Widget extension: Lock Screen and Dynamic Island
 VibePomodoroLiveActivityShared/ Activity attributes and control intents
 ```
 
-The Live Activity extension only draws what the store sends. Its countdown is the system's timer text and its liquid a system progress bar masked to the vessel outline, so iOS keeps both moving while the app is suspended. The buttons on the card run in the app. On iOS 27 they are plain app intents limited to the app with `allowedExecutionTargets`, and iOS 26 keeps Live Activity intents.
+The Live Activity extension only draws what the store sends. Its countdown is the system's timer text and its liquid a system progress bar masked to the vessel outline, so iOS keeps both moving while the app is suspended. The store also sends the steps ahead, and the card stacks them as layers that more progress bars switch at each step's end, so it follows the session without the app. The buttons on the card run in the app. On iOS 27 they are plain app intents limited to the app with `allowedExecutionTargets`. iOS 26 keeps Live Activity intents, and so does a paused card, because a tap on it may have to start a new card from the background.
 
 Data lives in UserDefaults for now. Settings, the active session, the history and the statistics cache are written separately, so changing a setting never rewrites the history.
 

@@ -9,7 +9,7 @@ struct LiveActivityTests {
 
     // MARK: - What the card shows
 
-    @Test func runningStepCarriesItsEndAndTheNextStep() throws {
+    @Test func runningStepCarriesItsEndAndTheStepsAfterIt() throws {
         let start = Date(timeIntervalSince1970: 10_000)
         let session = makeRunningSession(start: start)
 
@@ -23,9 +23,92 @@ struct LiveActivityTests {
         #expect(state.isPaused == false)
         #expect(state.stepEndDate == start.addingTimeInterval(25 * 60))
         #expect(state.stepInterval == start...start.addingTimeInterval(25 * 60))
-        #expect(state.staleDate == start.addingTimeInterval(25 * 60))
-        #expect(state.next == PomodoroActivityAttributes.NextStep(phase: .shortBreak, roundNumber: 1, duration: 5 * 60))
-        #expect(state.nextInterval == start.addingTimeInterval(25 * 60)...start.addingTimeInterval(30 * 60))
+        #expect(state.upcoming == [
+            PomodoroActivityAttributes.NextStep(phase: .shortBreak, roundNumber: 1, duration: 5 * 60),
+            PomodoroActivityAttributes.NextStep(phase: .focus, roundNumber: 2, duration: 25 * 60),
+            PomodoroActivityAttributes.NextStep(phase: .longBreak, roundNumber: 2, duration: 15 * 60)
+        ])
+        #expect(state.schedule.map(\.interval) == [
+            start...start.addingTimeInterval(25 * 60),
+            start.addingTimeInterval(25 * 60)...start.addingTimeInterval(30 * 60),
+            start.addingTimeInterval(30 * 60)...start.addingTimeInterval(55 * 60),
+            start.addingTimeInterval(55 * 60)...start.addingTimeInterval(70 * 60)
+        ])
+        // A card drawn now carries all four steps; the session ends with the last of its slots, so iOS
+        // marks it stale then and draws the summary.
+        #expect(state.layers(at: start.addingTimeInterval(60)).compactMap(\.step?.stepIndex) == [0, 1, 2, 3])
+        #expect(state.staleDate == start.addingTimeInterval(70 * 60))
+        // Both focus blocks run in full by then.
+        #expect(state.summary == PomodoroActivityAttributes.SessionSummary(
+            focusTime: 50 * 60,
+            completedFocusBlocks: 2,
+            focusShare: 1
+        ))
+    }
+
+    @Test func cardShowsTheStepTheEngineIsOnAtEveryMoment() throws {
+        let start = Date(timeIntervalSince1970: 10_000)
+        var session = makeRunningSession(start: start)
+        // A pause in the first block moves every later step, as on the device.
+        PomodoroEngine.pause(session: &session, now: start.addingTimeInterval(10 * 60))
+        let resumed = start.addingTimeInterval(13 * 60)
+        _ = PomodoroEngine.startOrResume(session: &session, now: resumed)
+
+        try expectCardFollowsEngine(session, sentAt: resumed, through: start.addingTimeInterval(80 * 60))
+    }
+
+    @Test func twoDrawingsCoverADefaultSessionAndItsSummary() throws {
+        let start = Date(timeIntervalSince1970: 10_000)
+        var session = SessionSnapshot.makeNew(settings: .default, now: start)
+        _ = PomodoroEngine.startOrResume(session: &session, now: start)
+        #expect(session.steps.count == 8)
+
+        // Sent at the start, the card carries the first five steps, all focus blocks and short breaks,
+        // and the redraw the last three and the summary.
+        let state = try #require(PomodoroLiveActivityContent.state(for: session, now: start))
+        #expect(state.layers(at: start).compactMap(\.step?.stepIndex) == [0, 1, 2, 3, 4])
+        let staleDate = try #require(state.staleDate)
+        let redraw = state.layers(at: staleDate)
+        #expect(redraw.compactMap(\.step?.stepIndex) == [5, 6, 7])
+        #expect(redraw.count == 4)
+
+        // Wherever the app last sent the card, it follows the session to the summary without the app.
+        let end = start.addingTimeInterval(130 * 60)
+        var sent = start
+        while sent < end {
+            var seen = session
+            _ = PomodoroEngine.reconcile(session: &seen, now: sent)
+            try expectCardFollowsEngine(seen, sentAt: sent, through: end.addingTimeInterval(10 * 60))
+            sent = sent.addingTimeInterval(5 * 60)
+        }
+    }
+
+    /// Checks every half minute that the card shows exactly the step the engine is on, or the summary
+    /// after the session. iOS draws the card when the app sends it and once more when it goes stale.
+    private func expectCardFollowsEngine(_ session: SessionSnapshot, sentAt sent: Date, through last: Date) throws {
+        let state = try #require(PomodoroLiveActivityContent.state(for: session, now: sent))
+        let staleDate = try #require(state.staleDate)
+
+        var moment = sent
+        while moment <= last {
+            let drawn = moment < staleDate ? sent : staleDate
+            let layers = state.layers(at: drawn)
+            var engine = session
+            _ = PomodoroEngine.reconcile(session: &engine, now: moment)
+            let expected: Int? = engine.runState == .running ? engine.currentStepIndex : nil
+
+            if layers.isEmpty {
+                // Drawn after the session ended: the card is the summary.
+                #expect(expected == nil, "at \(moment.timeIntervalSince(sent) / 60) min")
+            } else {
+                let shown = layers.filter { layer in
+                    (layer.shownFrom.map { $0 <= moment } ?? true) && (layer.shownUntil.map { moment < $0 } ?? true)
+                }
+                #expect(shown.count == 1, "at \(moment.timeIntervalSince(sent) / 60) min")
+                #expect(shown.first?.step?.stepIndex == expected, "at \(moment.timeIntervalSince(sent) / 60) min")
+            }
+            moment = moment.addingTimeInterval(30)
+        }
     }
 
     @Test func pausedStepCarriesWhatIsLeftAndNeverGoesStale() throws {
@@ -38,7 +121,7 @@ struct LiveActivityTests {
         #expect(state.isPaused)
         #expect(state.stepEndDate == nil)
         #expect(state.stepInterval == nil)
-        #expect(state.nextInterval == nil)
+        #expect(state.schedule.isEmpty)
         #expect(state.staleDate == nil)
         let remaining = try #require(state.pausedRemaining)
         #expect(abs(remaining - 15 * 60) < 0.000_1)
@@ -81,8 +164,8 @@ struct LiveActivityTests {
         let state = try #require(PomodoroLiveActivityContent.state(for: session, now: start.addingTimeInterval(4 * 60)))
 
         #expect(state.phase == .longBreak)
-        #expect(state.next == nil)
-        #expect(state.nextInterval == nil)
+        #expect(state.upcoming.isEmpty)
+        #expect(state.schedule.count == 1)
     }
 
     @Test func finishedSessionShowsItsSummaryOnlyWhileTheAppIsAway() throws {
@@ -186,6 +269,23 @@ struct LiveActivityTests {
         #expect(session.runState == .running)
     }
 
+    @Test func skipFromARunningCardSkipsTheCurrentStepButNotOneThatJustBegan() async throws {
+        // The first focus block ended half a second ago, while the app was away. A tap meant for it arrives now.
+        let late = makeHarness(start: .now.addingTimeInterval(-25 * 60 - 0.5))
+        let lateID = try #require(late.store.activeSession?.id.uuidString)
+        await late.store.performLiveActivityCommand(.skip, sessionID: lateID, expectedStepIndex: nil)
+        #expect(late.store.activeSession?.currentStepIndex == 1)
+
+        let harness = makeHarness(start: .now.addingTimeInterval(-60))
+        let sessionID = try #require(harness.store.activeSession?.id.uuidString)
+        await harness.store.performLiveActivityCommand(.skip, sessionID: sessionID, expectedStepIndex: nil)
+        #expect(harness.store.activeSession?.currentStepIndex == 1)
+
+        // A second tap before the card has redrawn.
+        await harness.store.performLiveActivityCommand(.skip, sessionID: sessionID, expectedStepIndex: nil)
+        #expect(harness.store.activeSession?.currentStepIndex == 1)
+    }
+
     @Test func commandForAnotherSessionChangesNothing() async throws {
         let harness = makeHarness(start: .now.addingTimeInterval(-60))
 
@@ -213,6 +313,41 @@ struct LiveActivityTests {
 
         let afterOpening = try #require(harness.coordinator.syncedStates.last)
         #expect(afterOpening == nil)
+    }
+
+    // MARK: - A paused card's lifetime
+
+    @Test func pausedCardRetiresWhenTheAppLeavesTheFront() throws {
+        let harness = makeHarness(start: .now.addingTimeInterval(-60))
+
+        harness.store.togglePrimaryAction()
+        let pausedInFront = try #require(harness.coordinator.syncedPlans.last)
+        #expect(pausedInFront.state?.isPaused == true)
+        #expect(pausedInFront.retires == false)
+
+        // The app switcher makes the app inactive before it can be quit there.
+        harness.store.handleScenePhaseChange(.inactive)
+        let leaving = try #require(harness.coordinator.syncedPlans.last)
+        #expect(leaving.state == pausedInFront.state)
+        #expect(leaving.retires)
+
+        harness.store.handleScenePhaseChange(.active)
+        #expect(harness.coordinator.syncedPlans.last?.retires == false)
+    }
+
+    @Test func pauseFromTheCardRetiresItAndResumeBringsItBack() async throws {
+        let harness = makeHarness(start: .now.addingTimeInterval(-60))
+        let sessionID = try #require(harness.store.activeSession?.id.uuidString)
+        harness.store.handleScenePhaseChange(.background)
+        #expect(harness.coordinator.syncedPlans.last?.retires == false)
+
+        await harness.store.performLiveActivityCommand(.pause, sessionID: sessionID, expectedStepIndex: nil)
+        #expect(harness.coordinator.syncedPlans.last?.retires == true)
+
+        await harness.store.performLiveActivityCommand(.resume, sessionID: sessionID, expectedStepIndex: nil)
+        let resumed = try #require(harness.coordinator.syncedPlans.last)
+        #expect(resumed.state?.isPaused == false)
+        #expect(resumed.retires == false)
     }
 
     // MARK: - Helpers
@@ -269,11 +404,15 @@ struct LiveActivityTests {
     }
 
     private final class RecordingLiveActivityCoordinator: PomodoroLiveActivityCoordinating {
-        private(set) var syncedStates: [PomodoroActivityAttributes.ContentState?] = []
+        private(set) var syncedPlans: [PomodoroLiveActivityPlan] = []
 
-        func sync(session: SessionSnapshot?, now: Date, showsCompletion: Bool) {
-            syncedStates.append(
-                PomodoroLiveActivityContent.state(for: session, now: now, showsCompletion: showsCompletion)
+        var syncedStates: [PomodoroActivityAttributes.ContentState?] {
+            syncedPlans.map(\.state)
+        }
+
+        func sync(session: SessionSnapshot?, now: Date, isAppInFront: Bool) {
+            syncedPlans.append(
+                PomodoroLiveActivityContent.plan(for: session, now: now, isAppInFront: isAppInFront)
             )
         }
 

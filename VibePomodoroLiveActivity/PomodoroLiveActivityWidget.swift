@@ -5,74 +5,84 @@ import WidgetKit
 struct PomodoroLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: PomodoroActivityAttributes.self) { context in
-            PomodoroLockScreenView(display: PomodoroActivityDisplay(state: context.state, isStale: context.isStale))
-                .activityBackgroundTint(PomodoroActivityStyle.cardBackground)
-                .activitySystemActionForegroundColor(.white.opacity(0.85))
+            // The view sets its own background tint, which StandBy leaves to the system.
+            PomodoroLockScreenView(display: PomodoroActivityDisplay(state: context.state))
         } dynamicIsland: { context in
-            let display = PomodoroActivityDisplay(state: context.state, isStale: context.isStale)
+            let display = PomodoroActivityDisplay(state: context.state)
 
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     // About as tall as the countdown and the buttons together, and wide enough to sit close
                     // to the headline, which iOS starts at the camera's left edge.
-                    PomodoroActivityVessel(display: display, lineWidth: PomodoroActivityStyle.vesselLineWidth)
-                        .frame(width: PomodoroActivityStyle.vesselSize, height: PomodoroActivityStyle.vesselSize)
-                        .padding(.leading, 6)
-                        .frame(maxHeight: .infinity)
+                    PomodoroActivityWithSummary(display: display) { display in
+                        PomodoroActivityVessel(display: display, lineWidth: PomodoroActivityStyle.vesselLineWidth)
+                            .frame(width: PomodoroActivityStyle.vesselSize, height: PomodoroActivityStyle.vesselSize)
+                            .padding(.leading, 6)
+                            .frame(maxHeight: .infinity)
+                    }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     // The countdown stays beside the camera, where the compact island shows it, and the
                     // buttons sit under it.
-                    VStack(alignment: .trailing, spacing: 10) {
-                        if display.isFinished {
-                            if let parts = display.focusedTotalParts {
-                                PomodoroActivityFocusedTotal(parts: parts, numeralSize: PomodoroActivityStyle.focusedTotalSize)
-                            }
-                        } else {
-                            PomodoroActivityCountdown(display: display)
-                                .font(.custom(PomodoroActivityStyle.numeralFontName, size: PomodoroActivityStyle.countdownSize).monospacedDigit())
-                                .foregroundStyle(.white)
-                                .multilineTextAlignment(.trailing)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.75)
-                            if display.showsControls {
-                                PomodoroActivityControls(display: display, symbolSize: PomodoroActivityStyle.controlSymbolSize)
+                    PomodoroActivityWithSummary(display: display, alignment: .trailing) { display in
+                        VStack(alignment: .trailing, spacing: 10) {
+                            if display.isFinished {
+                                if let parts = display.focusedTotalParts {
+                                    PomodoroActivityFocusedTotal(parts: parts, numeralSize: PomodoroActivityStyle.focusedTotalSize)
+                                }
+                            } else {
+                                PomodoroActivityCountdown(display: display, alignment: .trailing)
+                                    .font(.custom(PomodoroActivityStyle.numeralFontName, size: PomodoroActivityStyle.countdownSize).monospacedDigit())
+                                    .foregroundStyle(.white)
+                                    .multilineTextAlignment(.trailing)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.75)
+                                if display.showsControls {
+                                    PomodoroActivityControls(display: display, symbolSize: PomodoroActivityStyle.controlSymbolSize)
+                                }
                             }
                         }
+                        .padding(.trailing, 6)
+                        .frame(maxHeight: .infinity)
                     }
-                    .padding(.trailing, 6)
-                    .frame(maxHeight: .infinity)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     // iOS puts this region under the camera and about as wide, so its middle sits about
                     // 9 points below the vessel's. The bottom padding lifts the headline onto the vessel's
                     // centerline.
-                    PomodoroActivityHeadline(display: display)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                        .padding(.bottom, 18)
+                    PomodoroActivityWithSummary(display: display, alignment: .leading) { display in
+                        PomodoroActivityHeadline(display: display)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                            .padding(.bottom, 18)
+                    }
                 }
             } compactLeading: {
-                PomodoroActivityVessel(display: display, lineWidth: 1)
-                    .frame(width: 18, height: 18)
-                    .padding(.leading, 2)
+                PomodoroActivityWithSummary(display: display) { display in
+                    PomodoroActivityVessel(display: display, lineWidth: 1)
+                        .frame(width: 18, height: 18)
+                        .padding(.leading, 2)
+                }
             } compactTrailing: {
-                if display.isFinished {
-                    // Done, as on the summary's Done button; the full vessel beside it holds the result.
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(display.titleColor)
-                        .padding(.trailing, 2)
-                        .accessibilityLabel(display.accessibilitySummary)
-                } else {
-                    PomodoroActivityCountdown(display: display)
-                        .font(.system(size: 14, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(display.titleColor)
-                        .multilineTextAlignment(.trailing)
-                        .frame(width: 46, alignment: .trailing)
+                PomodoroActivityWithSummary(display: display, alignment: .trailing) { display in
+                    if display.isFinished {
+                        // Done, as on the summary's Done button; the full vessel beside it holds the result.
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(display.titleColor)
+                            .padding(.trailing, 2)
+                            .accessibilityLabel(display.accessibilitySummary)
+                    } else {
+                        PomodoroActivityCountdown(display: display, alignment: .trailing, tintsByPhase: true)
+                            .font(.system(size: 14, weight: .semibold).monospacedDigit())
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 46, alignment: .trailing)
+                    }
                 }
             } minimal: {
-                PomodoroActivityVessel(display: display, lineWidth: 1)
-                    .frame(width: 18, height: 18)
+                PomodoroActivityWithSummary(display: display) { display in
+                    PomodoroActivityVessel(display: display, lineWidth: 1)
+                        .frame(width: 18, height: 18)
+                }
             }
             .keylineTint(display.tint)
         }
@@ -88,7 +98,7 @@ extension PomodoroActivityAttributes.ContentState {
         minutes: Double,
         elapsedShare: Double,
         isPaused: Bool = false,
-        next: PomodoroActivityAttributes.NextStep? = nil
+        upcoming: [PomodoroActivityAttributes.NextStep] = []
     ) -> Self {
         let duration = minutes * 60
         let remaining = duration * (1 - elapsedShare)
@@ -102,7 +112,7 @@ extension PomodoroActivityAttributes.ContentState {
             stepDuration: duration,
             stepEndDate: isPaused ? nil : Date.now.addingTimeInterval(remaining),
             pausedRemaining: isPaused ? remaining : nil,
-            next: next
+            upcoming: upcoming
         )
     }
 
@@ -117,7 +127,6 @@ extension PomodoroActivityAttributes.ContentState {
             stepDuration: 15 * 60,
             stepEndDate: nil,
             pausedRemaining: nil,
-            next: nil,
             isComplete: true,
             summary: PomodoroActivityAttributes.SessionSummary(
                 focusTime: focusMinutes * 60,

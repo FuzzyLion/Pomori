@@ -1,24 +1,102 @@
 import SwiftUI
 
-/// What one rendering of the Live Activity shows.
+/// What one rendering of the Live Activity shows: one step of a running session, a paused step, or the
+/// session's summary.
 ///
-/// The content describes the step that was current when the app last updated it. Once iOS marks the
-/// content stale at that step's end, the card shows the step after it, whose interval is known from
-/// the same content. After the final step it shows the session's summary, which comes with that step.
-/// iOS marks staleness on a best-effort basis, and the app replaces the content whenever it runs,
-/// with the summary itself once the session has ended.
+/// iOS doesn't redraw the card when a step ends unless the app runs. So a running card is drawn as a few
+/// layers, the step running when it's drawn and the ones after it, each shown only during its own time
+/// (`pomodoroActivityShown(for:)`), and the card follows the session while the app is suspended or quit.
+/// When the last of them ends, the content goes stale and iOS draws the card again, from that moment.
 struct PomodoroActivityDisplay {
     let state: PomodoroActivityAttributes.ContentState
-    let isStale: Bool
+    /// When iOS draws the card.
+    let now: Date
+    /// The layer this rendering is. Nil for a paused step, a finished session, and the card as a whole.
+    let layer: PomodoroActivityAttributes.CardLayer?
 
-    /// The current step has ended and its successor is shown instead.
-    var showsNextStep: Bool {
-        isStale && !state.isPaused && state.next != nil
+    /// The content as a whole.
+    init(state: PomodoroActivityAttributes.ContentState, now: Date = .now) {
+        self.init(state: state, now: now, layer: nil)
     }
 
-    /// The session has ended: the app says so, or the final step ran out before the app could.
+    private init(
+        state: PomodoroActivityAttributes.ContentState,
+        now: Date,
+        layer: PomodoroActivityAttributes.CardLayer?
+    ) {
+        self.state = state
+        self.now = now
+        self.layer = layer
+    }
+
+    /// One rendering per layer while the session runs. A paused step and the summary have one.
+    var steps: [PomodoroActivityDisplay] {
+        guard !isFinished else { return [self] }
+        let layers = state.layers(at: now)
+        guard layers.count > 1 else { return [self] }
+        return layers.map { PomodoroActivityDisplay(state: state, now: now, layer: $0) }
+    }
+
+    /// The step this rendering shows: its layer's, or for the card as a whole the step running when it's
+    /// drawn. The summary's layer keeps the final step, whose vessel holds the summary. Nil while paused
+    /// and after the session.
+    var step: PomodoroActivityAttributes.ScheduledStep? {
+        if let layer {
+            return layer.step ?? state.schedule.last
+        }
+        return isFinished ? nil : state.layers(at: now).first?.step
+    }
+
+    /// The session has ended: the app says so, the session ran out before the app could, or this is
+    /// the summary's layer.
     var isFinished: Bool {
-        state.isComplete || (isStale && !state.isPaused && state.next == nil)
+        if let layer {
+            return layer.step == nil
+        }
+        if state.isComplete {
+            return true
+        }
+        guard !state.isPaused, let end = state.sessionEndDate else { return false }
+        return now >= end
+    }
+
+    /// When the card shows this rendering.
+    var window: PomodoroActivityWindow {
+        PomodoroActivityWindow(from: layer?.shownFrom, until: layer?.shownUntil)
+    }
+
+    /// The running steps this card draws as layers. Empty when it draws one state: a paused step, the
+    /// summary, a single step, or a layer itself.
+    var stepLayers: [PomodoroActivityDisplay] {
+        guard layer == nil else { return [] }
+        let all = steps
+        guard all.count > 1 else { return [] }
+        return all.filter { $0.layer?.step != nil }
+    }
+
+    /// The summary's layer, when the session ends within the layers.
+    var summaryLayer: PomodoroActivityDisplay? {
+        guard layer == nil else { return nil }
+        let all = steps
+        guard all.count > 1 else { return nil }
+        return all.first { $0.layer?.step == nil }
+    }
+
+    /// The step layers grouped by `key`, in the order they first show, each with every stretch of time
+    /// one of its steps shows. A step's neighbors with the same key join its stretch.
+    func stepGroups<Key: Hashable>(by key: (PomodoroActivityDisplay) -> Key) -> [PomodoroActivityGroup] {
+        var groups: [PomodoroActivityGroup] = []
+        var indexByKey: [Key: Int] = [:]
+        for step in stepLayers {
+            let value = key(step)
+            if let index = indexByKey[value] {
+                groups[index].add(step.window)
+            } else {
+                indexByKey[value] = groups.count
+                groups.append(PomodoroActivityGroup(display: step, windows: [step.window]))
+            }
+        }
+        return groups
     }
 
     /// What the session recorded, shown once it has ended.
@@ -27,24 +105,21 @@ struct PomodoroActivityDisplay {
     }
 
     var phase: PomodoroActivityPhase {
-        showsNextStep ? (state.next?.phase ?? state.phase) : state.phase
+        step?.phase ?? state.phase
     }
 
     var roundNumber: Int {
-        showsNextStep ? (state.next?.roundNumber ?? state.roundNumber) : state.roundNumber
+        step?.roundNumber ?? state.roundNumber
     }
 
     /// The step a Skip button acts on.
     var stepIndex: Int {
-        showsNextStep ? state.stepIndex + 1 : state.stepIndex
+        step?.stepIndex ?? state.stepIndex
     }
 
     /// The running interval behind the countdown and the rising liquid. Nil while paused or finished.
     var interval: ClosedRange<Date>? {
-        if isFinished {
-            return nil
-        }
-        return showsNextStep ? state.nextInterval : state.stepInterval
+        isFinished ? nil : step?.interval
     }
 
     /// How full the vessel stands when nothing is running. After the session it holds the share of
@@ -148,6 +223,51 @@ struct PomodoroActivityDisplay {
     }
 }
 
+/// When a layer shows: from a date until a date. Nil ends are open.
+struct PomodoroActivityWindow: Hashable {
+    var from: Date?
+    var until: Date?
+
+    /// Shows all the time.
+    var isAlways: Bool {
+        from == nil && until == nil
+    }
+}
+
+/// Steps that draw the same thing, shown whenever one of them shows.
+struct PomodoroActivityGroup {
+    /// The first of the steps, which the group is drawn from.
+    let display: PomodoroActivityDisplay
+    private(set) var windows: [PomodoroActivityWindow]
+
+    init(display: PomodoroActivityDisplay, windows: [PomodoroActivityWindow]) {
+        self.display = display
+        self.windows = windows
+    }
+
+    /// Joins a window that starts where the last one ends, and adds any other.
+    mutating func add(_ window: PomodoroActivityWindow) {
+        if let last = windows.last, let end = last.until, window.from == end {
+            windows[windows.count - 1].until = window.until
+        } else {
+            windows.append(window)
+        }
+    }
+}
+
+/// The palette the Lock Screen card draws with. On iOS 27 the card's appearance follows the wallpaper,
+/// not the system's Light or Dark setting: a light wallpaper gives it a light appearance, and a dark
+/// wallpaper or the Always-On display a dark one. The island and StandBy are always dark.
+enum PomodoroActivityAppearance {
+    case dark
+    case light
+}
+
+extension EnvironmentValues {
+    /// Set by the Lock Screen card. The island and StandBy keep the default.
+    @Entry var pomodoroActivityAppearance: PomodoroActivityAppearance = .dark
+}
+
 enum PomodoroActivityStyle {
     /// The countdown's face, as in the vessel on Focus.
     static let numeralFontName = "Didot-Bold"
@@ -166,6 +286,79 @@ enum PomodoroActivityStyle {
     static let countdownSize: CGFloat = 36
     static let controlSymbolSize: CGFloat = 14
     static let focusedTotalSize: CGFloat = 26
+    /// How long one step takes to sweep over the one before when a step ends.
+    static let stepSwitchDuration: TimeInterval = 0.4
+    /// The same switch on the dimmed or Always-On display: a jump, over by the time the step ends.
+    static let alwaysOnStepSwitchDuration: TimeInterval = 0.01
+
+    // On the Always-On display the card keeps its layout and only its light goes down: the liquid and the
+    // glass dim, the buttons show as unavailable, and the secondary text recedes. The phase name and
+    // the countdown stay as they are.
+    static let alwaysOnGlassStroke = Color.white.opacity(0.38)
+    static let alwaysOnSecondaryText = Color.white.opacity(0.45)
+
+    /// The liquid in dim light: the same hue, darker and more saturated, as colored liquid looks with
+    /// less light on it. Fading the phase color instead mixed it with the gray card, and amber turned khaki.
+    static func alwaysOnLiquid(for phase: PomodoroActivityPhase) -> Color {
+        switch phase {
+        case .focus:
+            return Color(red: 0.55, green: 0.40, blue: 0.14)
+        case .shortBreak:
+            return Color(red: 0.30, green: 0.45, blue: 0.55)
+        case .longBreak:
+            return Color(red: 0.27, green: 0.47, blue: 0.39)
+        }
+    }
+
+    // StandBy draws the Lock Screen view at twice its size. Measured on an iPhone 14 Pro, the view gets
+    // about 363 points across (iOS keeps about 64 screen points clear at each side), and its lowest
+    // 18 points or so fall under the home indicator and are cut off.
+    /// The vessel in StandBy: as tall as the visible height allows with a margin, and narrow enough that
+    /// Short Break still fits beside it on a 14 Pro.
+    static let standByVesselSize: CGFloat = 124
+    /// The countdown in StandBy's vessel, about as wide in the glass as on Focus.
+    static let standByCountdownSize: CGFloat = 36
+    static let standByFocusedTotalSize: CGFloat = 29
+    /// The phase in StandBy, a step below the card's. At the card's size Long Break and Short Break ended
+    /// about 11 points from the glass in the narrow canvas; this leaves about 25.
+    static let standByTitleFont = Font.headline
+
+    /// The liquid in StandBy: a darker shade of the phase color, as in the app's dark mode, so the digits
+    /// under the surface keep their contrast and the screen doesn't glow on a nightstand.
+    static func standByLiquid(for phase: PomodoroActivityPhase) -> Color {
+        switch phase {
+        case .focus:
+            return Color(red: 0.38, green: 0.30, blue: 0.17)
+        case .shortBreak:
+            return Color(red: 0.24, green: 0.31, blue: 0.37)
+        case .longBreak:
+            return Color(red: 0.22, green: 0.33, blue: 0.29)
+        }
+    }
+
+    // On a light wallpaper the card becomes a slice of the app's light Focus page: the page's near-white,
+    // a gray glass outline, the countdown in dark ink, and the phase names in darker shades of the phase
+    // colors. The liquid keeps the phase color, so the vessel stays the strongest color on the card.
+    /// The light card's surface. The card paints it over the fixed charcoal tint instead of changing the
+    /// tint: on iOS 27 a tint that changes with the appearance isn't redrawn when the wallpaper changes,
+    /// and switching to a dark wallpaper left a light tint behind white text until the app's next update.
+    /// The surface is redrawn with the text, so the two always match.
+    static let lightCardSurface = Color(red: 0.96, green: 0.96, blue: 0.97)
+    static let lightGlassStroke = Color(red: 0.24, green: 0.24, blue: 0.27).opacity(0.30)
+    static let lightSecondaryText = Color(red: 0.24, green: 0.24, blue: 0.27).opacity(0.75)
+    static let lightPrimaryText = Color(red: 0.22, green: 0.21, blue: 0.20)
+
+    /// Phase names and buttons on the light card: each phase color darkened to about 5:1 on the surface.
+    static func lightInk(for phase: PomodoroActivityPhase) -> Color {
+        switch phase {
+        case .focus:
+            return Color(red: 0.50, green: 0.38, blue: 0.17)
+        case .shortBreak:
+            return Color(red: 0.26, green: 0.42, blue: 0.54)
+        case .longBreak:
+            return Color(red: 0.23, green: 0.47, blue: 0.37)
+        }
+    }
 
     /// The phase colors from the app: Amber Gold, Soft Mist, Soft Jade.
     static func tint(for phase: PomodoroActivityPhase) -> Color {
