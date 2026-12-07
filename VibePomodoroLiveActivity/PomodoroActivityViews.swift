@@ -707,12 +707,16 @@ private struct StepVessel: View {
                 liquidColor: PomodoroActivityStyle.standByLiquid(for: display.phase)
             )
             .offset(y: -lift)
-            // The same text twice: once above the surface and once below, cut by the bar that draws the
-            // liquid, so the line between them rises with it.
-            inset(ink: .white)
-                .mask(airMask.offset(y: -lift))
-            inset(ink: display.titleColor)
-                .mask(liquidMask.offset(y: -lift))
+            // White above the surface and the phase color below it, where the bar that draws the liquid
+            // covers the white, so the line between them rises with it. The digits cut out both colors
+            // at once. Text costs the most in a card's drawing, and StandBy draws this vessel for every
+            // step it carries, so the digits are drawn once, as the mask, instead of once per color.
+            ZStack {
+                Color.white
+                display.titleColor
+                    .mask(liquidMask.offset(y: -lift))
+            }
+            .mask(inset)
         }
         .frame(width: size, height: size)
     }
@@ -723,19 +727,20 @@ private struct StepVessel: View {
             .boundingRect
     }
 
-    private func inset(ink: Color) -> some View {
+    /// The countdown, or after the session the focus total, in one opaque color: only its shape counts.
+    private var inset: some View {
         Group {
             if let parts = display.focusedTotalParts {
                 PomodoroActivityFocusedTotal(
                     parts: parts,
                     numeralSize: PomodoroActivityStyle.standByFocusedTotalSize,
                     alignment: .center,
-                    ink: ink
+                    ink: .white
                 )
             } else {
                 PomodoroActivityCountdown(display: display)
                     .font(.custom(PomodoroActivityStyle.numeralFontName, size: PomodoroActivityStyle.standByCountdownSize).monospacedDigit())
-                    .foregroundStyle(ink)
+                    .foregroundStyle(.white)
                     // A running timer text takes the whole width it's offered; centering keeps 2:51 in
                     // the middle of the glass like 12:28.
                     .multilineTextAlignment(.center)
@@ -754,16 +759,6 @@ private struct StepVessel: View {
             .background(Color.black)
             .compositingGroup()
             .contrast(4)
-            .luminanceToAlpha()
-    }
-
-    /// Everything above the liquid: the same mask, inverted.
-    private var airMask: some View {
-        PomodoroActivityLiquidBar(display: display, color: .white)
-            .background(Color.black)
-            .compositingGroup()
-            .contrast(4)
-            .colorInvert()
             .luminanceToAlpha()
     }
 }
