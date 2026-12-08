@@ -34,7 +34,7 @@ struct ProductivityDailySummary: Codable, Equatable, Identifiable {
 }
 
 struct ProductivityAggregateCache: Codable, Equatable {
-    static let currentSchemaVersion = 4
+    static let currentSchemaVersion = 5
 
     let schemaVersion: Int
     var totalFocusTime: TimeInterval
