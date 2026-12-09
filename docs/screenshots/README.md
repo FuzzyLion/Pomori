@@ -109,59 +109,18 @@ So the StandBy image comes from my iPhone 14 Pro on iOS 27.2.1, running a Debug 
 
 ## Reproduce the captures
 
-Run these from the repository root. `DEVICE_ID` is the simulator I used. On another machine, pick one from `xcrun simctl list devices available`.
+Pick a simulator from `xcrun simctl list devices available` and set `DEVICE_ID` to its UUID. From the repository root, prepare it and launch a fixture in the isolated preview suite. The script always sets that suite before `--reset-vibe-store`, because the flag clears whichever suite is selected. Without a suite it would clear the app's own data, so I don't launch with the flag by hand.
 
 ```bash
-DEVICE_ID=19E643F3-B20D-4E3F-8877-4FE065C4EAE1
-BUNDLE_ID=Qi.VibePomodoro
-PREVIEW_SUITE=Qi.VibePomodoro.DocsPreview
+scripts/simulator-preview "$DEVICE_ID" prepare
+SIMCTL_CHILD_VIBE_FOCUS_FIXTURE=focus-2-0.5 scripts/simulator-preview "$DEVICE_ID" launch light
 ```
 
-Build, boot and install the app. Skip `boot` if the simulator is already running.
+Wait for the appearance and liquid to settle before capturing. I usually waited ten seconds. For a dark capture, use `launch dark`. Focus fixtures are written `<phase>-<round>-<progress>`, and a trailing `-running` leaves the timer running. A fixture only applies to its own launch, so the next preview starts clean.
 
 ```bash
-xcodebuild \
-  -project VibePomodoro.xcodeproj \
-  -scheme VibePomodoro \
-  -configuration Debug \
-  -destination "platform=iOS Simulator,id=$DEVICE_ID" \
-  -derivedDataPath /tmp/Pomori-docs-build \
-  build CODE_SIGNING_ALLOWED=NO
-
-xcrun simctl boot "$DEVICE_ID"
-xcrun simctl bootstatus "$DEVICE_ID" -b
-xcrun simctl install "$DEVICE_ID" \
-  /tmp/Pomori-docs-build/Build/Products/Debug-iphonesimulator/VibePomodoro.app
-
-xcrun simctl status_bar "$DEVICE_ID" override \
-  --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 \
-  --batteryState charged --batteryLevel 100
-```
-
-Set the isolated defaults suite before `--reset-vibe-store`, because that flag clears whichever suite is selected. The helper below does that, closes the previous launch, and sets the appearance, language and notification fixture:
-
-```bash
-preview() {
-  local appearance="$1"
-  shift
-  xcrun simctl terminate "$DEVICE_ID" "$BUNDLE_ID" 2>/dev/null || true
-  SIMCTL_CHILD_VIBE_DEFAULTS_SUITE="$PREVIEW_SUITE" \
-  SIMCTL_CHILD_VIBE_NOTIFICATION_PERMISSION=allowed \
-  xcrun simctl launch "$DEVICE_ID" "$BUNDLE_ID" \
-    --ui-testing --reset-vibe-store "--appearance-$appearance" \
-    -AppleLanguages '(en)' -AppleLocale en_US "$@" || return
-  sleep 10
-}
-```
-
-Launch the paused Focus fixture and capture it. The helper waits ten seconds because shorter waits sometimes caught a blank launch frame or a half-finished appearance change. Check each image before replacing a screenshot, and wait longer if the page hasn't settled.
-
-```bash
-SIMCTL_CHILD_VIBE_FOCUS_FIXTURE=focus-2-0.5 preview light
 xcrun simctl io "$DEVICE_ID" screenshot docs/screenshots/focus-light.png
 ```
-
-Repeat with `dark` and the matching filename. Focus fixtures are written `<phase>-<round>-<progress>`, and a trailing `-running` leaves the timer running.
 
 | Screenshot stem | Fixture or launch recipe |
 | --- | --- |
@@ -179,32 +138,12 @@ Repeat with `dark` and the matching filename. Focus fixtures are written `<phase
 | `settings` | No session or history fixture, with `--open-settings`. |
 | `settings-picker` | `--open-settings --expand-focus-settings-picker`, which opens the Focus wheel at 25 minutes without a tap. |
 
-With `simctl`, app environment variables need the `SIMCTL_CHILD_` prefix. For example, populated Productivity, empty Productivity and Settings:
-
-```bash
-SIMCTL_CHILD_VIBE_PRODUCTIVITY_FIXTURE=long-extreme \
-  preview light --open-productivity
-xcrun simctl io "$DEVICE_ID" screenshot docs/screenshots/productivity-light.png
-
-preview light --open-productivity
-xcrun simctl io "$DEVICE_ID" screenshot docs/screenshots/productivity-empty-light.png
-
-preview light --open-settings
-xcrun simctl io "$DEVICE_ID" screenshot docs/screenshots/settings-light.png
-```
-
-A fixture only applies to its own launch, so the next preview starts clean. For other permission states, change `allowed` in the helper to `denied` or `notDetermined`.
+Use the `SIMCTL_CHILD_` prefix for the fixture environment variables in the table. For example, an empty Productivity preview uses `scripts/simulator-preview "$DEVICE_ID" launch light --open-productivity`. Set `SIMCTL_CHILD_VIBE_NOTIFICATION_PERMISSION` to `denied` or `notDetermined` to capture those Settings states.
 
 ### Live Activity
 
-The Live Activity only shows while the app is in the background, so these launches skip the helper and its wait:
-
 ```bash
-SIMCTL_CHILD_VIBE_DEFAULTS_SUITE="$PREVIEW_SUITE" \
-SIMCTL_CHILD_VIBE_NOTIFICATION_PERMISSION=allowed \
-SIMCTL_CHILD_VIBE_FOCUS_FIXTURE=focus-2-0.5-running \
-xcrun simctl launch --terminate-running-process "$DEVICE_ID" "$BUNDLE_ID" \
-  --ui-testing --reset-vibe-store -AppleLanguages '(en)' -AppleLocale en_US
+SIMCTL_CHILD_VIBE_FOCUS_FIXTURE=focus-2-0.5-running scripts/simulator-preview "$DEVICE_ID" launch system
 ```
 
 Then go to the home screen with Device > Home. After a few seconds the session shows in the compact island. Click and hold the island to expand it. Dragging down from the top-left edge opens Notification Center, which shows the Lock Screen card.
@@ -234,7 +173,7 @@ StandBy needs a phone. Unlock it, launch the fixture with `devicectl`, then lock
 ```bash
 xcrun devicectl device process launch --device "$PHONE_ID" --terminate-existing \
   --environment-variables '{"VIBE_DEFAULTS_SUITE":"Qi.VibePomodoro.DocsStandBy1","VIBE_UI_TESTING":"1","VIBE_FOCUS_FIXTURE":"focus-2-0.5-running","VIBE_NOTIFICATION_PERMISSION":"allowed"}' \
-  "$BUNDLE_ID"
+  Qi.VibePomodoro
 xcrun devicectl device capture screenshot --device "$PHONE_ID" \
   --destination docs/screenshots/live-activity-standby.png
 ```
@@ -244,5 +183,5 @@ I leave out `--reset-vibe-store` on a phone. A suite name that was never used is
 Afterwards, check the images, their size and the Markdown paths, then clear the status-bar override:
 
 ```bash
-xcrun simctl status_bar "$DEVICE_ID" clear
+scripts/simulator-preview "$DEVICE_ID" clear
 ```

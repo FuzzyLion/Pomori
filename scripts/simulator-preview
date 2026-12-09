@@ -1,0 +1,40 @@
+#!/bin/bash
+set -euo pipefail
+
+usage() {
+    echo 'Usage: simulator-preview DEVICE_ID prepare | clear | launch light|dark|system [app arguments...]' >&2
+    exit 2
+}
+
+[[ $# -ge 2 ]] || usage
+device_id=$1
+action=$2
+shift 2
+bundle=Qi.VibePomodoro
+
+case "$action" in
+    prepare)
+        [[ $# == 0 ]] || usage
+        cd "$(dirname "$0")/.."
+        build_dir=${TMPDIR:-/tmp}/Pomori-docs-build
+        xcodebuild -project VibePomodoro.xcodeproj -scheme VibePomodoro -configuration Debug \
+            -destination "platform=iOS Simulator,id=$device_id" -derivedDataPath "$build_dir" build CODE_SIGNING_ALLOWED=NO
+        xcrun simctl bootstatus "$device_id" -b
+        xcrun simctl install "$device_id" "$build_dir/Build/Products/Debug-iphonesimulator/VibePomodoro.app"
+        xcrun simctl status_bar "$device_id" override --time '9:41' --dataNetwork wifi --wifiMode active \
+            --wifiBars 3 --batteryState charged --batteryLevel 100
+        ;;
+    launch)
+        case "${1:-}" in light|dark|system) appearance=$1 ;; *) usage ;; esac
+        shift
+        SIMCTL_CHILD_VIBE_DEFAULTS_SUITE=Qi.VibePomodoro.DocsPreview \
+        SIMCTL_CHILD_VIBE_NOTIFICATION_PERMISSION=${SIMCTL_CHILD_VIBE_NOTIFICATION_PERMISSION:-allowed} \
+        xcrun simctl launch --terminate-running-process "$device_id" "$bundle" --ui-testing --reset-vibe-store \
+            "--appearance-$appearance" -AppleLanguages '(en)' -AppleLocale en_US "$@"
+        ;;
+    clear)
+        [[ $# == 0 ]] || usage
+        xcrun simctl status_bar "$device_id" clear
+        ;;
+    *) usage ;;
+esac
