@@ -244,17 +244,20 @@ struct CompletedSession: Codable, Equatable, Identifiable {
             }
 
             var accumulated: TimeInterval = 0
-
-            for segment in sortedSegments {
-                let nextAccumulated = accumulated + segment.duration
-                if nextAccumulated >= completionThreshold {
-                    let remaining = max(0, completionThreshold - accumulated)
-                    return segment.startDate.addingTimeInterval(min(segment.duration, remaining))
+            var eligibleEnd: Date?
+            for segment in sortedSegments where segment.duration > 0 {
+                let remaining = settingsSnapshot.focusDuration - accumulated
+                if segment.duration >= remaining {
+                    return segment.startDate.addingTimeInterval(remaining)
                 }
-                accumulated = nextAccumulated
+                accumulated += segment.duration
+                if accumulated >= completionThreshold {
+                    eligibleEnd = segment.endDate
+                }
             }
 
-            return nil
+            // A slightly short recording qualifies at its last observed instant.
+            return eligibleEnd
         }
         .sorted()
     }

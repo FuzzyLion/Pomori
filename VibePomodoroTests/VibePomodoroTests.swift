@@ -569,7 +569,7 @@ struct VibePomodoroTests {
         #expect(abs(pointForMarch18.sessionTime - 30 * 60) < 0.0001)
     }
 
-    @Test func completedFocusCountFallsOnCompletionDay() async throws {
+    @Test func installedCacheCreditsAFullFocusBlockAtMidnightOnRelaunch() async throws {
         let (defaults, suiteName) = makeDefaults()
         defer { clear(defaults, suiteName: suiteName) }
 
@@ -578,8 +578,8 @@ struct VibePomodoroTests {
         settings.targetRounds = 1
 
         let calendar = Calendar(identifier: .gregorian)
-        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 10, hour: 23, minute: 50)))
-        let end = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 11, hour: 0, minute: 10)))
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 10, hour: 23, minute: 40)))
+        let end = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 11, hour: 0, minute: 0)))
         let completedSession = makeCompletedSession(
             settings: settings,
             createdAt: start,
@@ -602,6 +602,18 @@ struct VibePomodoroTests {
 
         saveValue([completedSession], for: TestStorageKey.completedSessions, defaults: defaults)
 
+        let archiveBytes = try #require(defaults.data(forKey: TestStorageKey.completedSessions))
+        let oldCache = ProductivityAggregateCache(
+            schemaVersion: 4, totalFocusTime: 1_200, totalLongBreakTime: 900,
+            completedSessionCount: 1, completedFocusCount: 1,
+            dailySummaries: [
+                ProductivityDailySummary(date: calendar.startOfDay(for: start), focusTime: 1_200,
+                                         shortBreakTime: 0, longBreakTime: 0, completedFocusCount: 1)
+            ],
+            accountedSessionIDs: [completedSession.id]
+        )
+        saveValue(oldCache, for: PomodoroStore.StorageKey.productivityCache, defaults: defaults)
+
         let store = PomodoroStore(defaults: defaults)
         let summariesByDay = Dictionary(uniqueKeysWithValues: store.productivityCache.dailySummaries.map {
             (calendar.startOfDay(for: $0.date), $0)
@@ -612,6 +624,10 @@ struct VibePomodoroTests {
         #expect(summariesByDay[march10]?.completedFocusCount == 0)
         #expect(summariesByDay[march11]?.completedFocusCount == 1)
         #expect(store.productivityCache.completedFocusCount == 1)
+        let persisted = try #require(defaults.data(forKey: PomodoroStore.StorageKey.productivityCache))
+        #expect(try JSONDecoder().decode(ProductivityAggregateCache.self, from: persisted) == store.productivityCache)
+        #expect(PomodoroStore(defaults: defaults).productivityCache == store.productivityCache)
+        #expect(defaults.data(forKey: TestStorageKey.completedSessions) == archiveBytes)
     }
 
     @Test func clearProductivityHistoryRemovesPersistedHistoryButKeepsActiveSessionAndSettings() async throws {
