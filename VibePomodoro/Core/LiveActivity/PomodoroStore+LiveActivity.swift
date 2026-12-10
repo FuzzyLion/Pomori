@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import UIKit
 
-extension PomodoroStore: PomodoroLiveActivityCommandHandling {
+extension PomodoroStore {
     /// How long after a step begins a Skip from a running card is taken as meant for the step before.
     static let lateSkipWindow: TimeInterval = 1
 

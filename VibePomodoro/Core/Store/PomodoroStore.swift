@@ -3,7 +3,7 @@ import Foundation
 import SwiftUI
 
 @MainActor
-final class PomodoroStore: ObservableObject {
+final class PomodoroStore: ObservableObject, PomodoroLiveActivityCommandHandling {
     static let openProductivityArgument = "--open-productivity"
     static let openSettingsArgument = "--open-settings"
     static let resetStorageArgument = "--reset-vibe-store"

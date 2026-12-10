@@ -32,7 +32,7 @@ protocol PomodoroLiveActivityCommandHandling: Sendable {
 /// Pause or Resume. It carries the running state the button asks for, so a second tap before the card
 /// updates repeats the request instead of undoing it.
 @available(iOS 27.0, *)
-nonisolated struct SetPomodoroTimerRunningIntent: SetValueIntent {
+struct SetPomodoroTimerRunningIntent: SetValueIntent {
     static let title: LocalizedStringResource = "Pause or Resume Timer"
     static let description = IntentDescription("Pauses or resumes the current Pomori step.")
     static let isDiscoverable = false
@@ -63,7 +63,7 @@ nonisolated struct SetPomodoroTimerRunningIntent: SetValueIntent {
 /// Skip the step the card shows. A paused card names its step, and the app skips it only if it is still
 /// current after catching up. A running card switches steps by the clock and names none.
 @available(iOS 27.0, *)
-nonisolated struct SkipPomodoroStepIntent: AppIntent {
+struct SkipPomodoroStepIntent: AppIntent {
     static let title: LocalizedStringResource = "Skip Step"
     static let description = IntentDescription("Skips the Pomori step the Live Activity shows.")
     static let isDiscoverable = false
@@ -96,7 +96,7 @@ nonisolated struct SkipPomodoroStepIntent: AppIntent {
 /// The iOS 26 form of `SetPomodoroTimerRunningIntent`. Execution targets don't exist there, so the
 /// intent has to be a `LiveActivityIntent` to run in the app, with the slower runner launch. On iOS 27
 /// a paused card uses it too: the runner lets the app start a new card from the background.
-nonisolated struct LegacySetPomodoroTimerRunningIntent: SetValueIntent, LiveActivityIntent {
+struct LegacySetPomodoroTimerRunningIntent: SetValueIntent, LiveActivityIntent {
     static let title: LocalizedStringResource = "Pause or Resume Timer"
     static let description = IntentDescription("Pauses or resumes the current Pomori step.")
     static let isDiscoverable = false
@@ -124,7 +124,7 @@ nonisolated struct LegacySetPomodoroTimerRunningIntent: SetValueIntent, LiveActi
 }
 
 /// The iOS 26 form of `SkipPomodoroStepIntent`, and Skip on a paused card on iOS 27.
-nonisolated struct LegacySkipPomodoroStepIntent: LiveActivityIntent {
+struct LegacySkipPomodoroStepIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Skip Step"
     static let description = IntentDescription("Skips the Pomori step the Live Activity shows.")
     static let isDiscoverable = false
