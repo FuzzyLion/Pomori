@@ -131,16 +131,15 @@ protocol ReminderFeedbackPlaying: AnyObject {
 
 @MainActor
 final class ReminderFeedbackPlayer: ReminderFeedbackPlaying {
-    private var players: [AVAudioPlayer] = []
+    private let soundPlayer = ReminderSoundPlayer()
 
     init() {
         // The first player sets up the audio system, which held the main thread for a few hundred
         // milliseconds right when a phase or the session ended and froze the bubble's transition.
         // One throwaway player, prepared off the main thread at launch, takes that cost early.
         guard let url = ReminderSoundResource.sessionCompleteThud.bundleURL else { return }
-        DispatchQueue.global(qos: .utility).async {
-            let player = try? AVAudioPlayer(contentsOf: url)
-            player?.prepareToPlay()
+        Task(priority: .utility) { [soundPlayer] in
+            await soundPlayer.warmUp(with: url)
         }
     }
 
@@ -153,28 +152,15 @@ final class ReminderFeedbackPlayer: ReminderFeedbackPlaying {
             for action in actions {
                 switch action {
                 case .sound(let resource):
-                    playSound(resource)
+                    if let url = resource.bundleURL {
+                        await soundPlayer.play(url)
+                    }
                 case .haptic(let haptic):
                     playHaptic(haptic)
                 case .delay(let interval):
                     try? await Task.sleep(nanoseconds: UInt64(max(0, interval) * 1_000_000_000))
                 }
             }
-        }
-    }
-
-    private func playSound(_ resource: ReminderSoundResource) {
-        guard let url = resource.bundleURL else { return }
-
-        players.removeAll { !$0.isPlaying }
-
-        do {
-            let player = try AVAudioPlayer(contentsOf: url)
-            player.prepareToPlay()
-            player.play()
-            players.append(player)
-        } catch {
-            return
         }
     }
 
@@ -196,6 +182,24 @@ final class ReminderFeedbackPlayer: ReminderFeedbackPlaying {
             let generator = UIImpactFeedbackGenerator(style: .rigid)
             generator.prepare()
             generator.impactOccurred(intensity: 0.55)
+        }
+    }
+}
+
+private actor ReminderSoundPlayer {
+    private var players: [AVAudioPlayer] = []
+
+    func warmUp(with url: URL) {
+        let player = try? AVAudioPlayer(contentsOf: url)
+        player?.prepareToPlay()
+    }
+
+    func play(_ url: URL) {
+        players.removeAll { !$0.isPlaying }
+        guard let player = try? AVAudioPlayer(contentsOf: url) else { return }
+        player.prepareToPlay()
+        if player.play() {
+            players.append(player)
         }
     }
 }

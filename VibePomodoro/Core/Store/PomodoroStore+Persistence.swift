@@ -1,6 +1,6 @@
 import Foundation
 
-struct PomodoroPersistenceScope: OptionSet {
+nonisolated struct PomodoroPersistenceScope: OptionSet {
     let rawValue: UInt8
 
     static let settings = PomodoroPersistenceScope(rawValue: 1 << 0)
