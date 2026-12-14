@@ -17,25 +17,20 @@ enum ReminderSoundResource: String, CaseIterable, Equatable {
     }
 
     var bundleURL: URL? {
-        let candidateBundles = [Bundle.main, Bundle(for: ReminderFeedbackBundleProbe.self)]
-            + Bundle.allBundles
-            + Bundle.allFrameworks
-
-        for bundle in candidateBundles {
-            if let url = bundle.url(forResource: rawValue, withExtension: "caf") {
-                return url
-            }
-
-            if let url = bundle.url(forResource: rawValue, withExtension: "caf", subdirectory: "Sounds") {
-                return url
-            }
-
-            if let url = bundle.url(forResource: rawValue, withExtension: "caf", subdirectory: "Resources/Sounds") {
-                return url
-            }
+        // The shipping sounds live in the main bundle. Enumerating all loaded frameworks
+        // on the first tap can stall the transition before its first display callback.
+        if let url = url(in: .main) { return url }
+        if let url = url(in: Bundle(for: ReminderFeedbackBundleProbe.self)) { return url }
+        for bundle in Bundle.allBundles + Bundle.allFrameworks {
+            if let url = url(in: bundle) { return url }
         }
-
         return nil
+    }
+
+    private func url(in bundle: Bundle) -> URL? {
+        bundle.url(forResource: rawValue, withExtension: "caf")
+            ?? bundle.url(forResource: rawValue, withExtension: "caf", subdirectory: "Sounds")
+            ?? bundle.url(forResource: rawValue, withExtension: "caf", subdirectory: "Resources/Sounds")
     }
 }
 
@@ -134,12 +129,9 @@ final class ReminderFeedbackPlayer: ReminderFeedbackPlaying {
     private let soundPlayer = ReminderSoundPlayer()
 
     init() {
-        // The first player sets up the audio system, which held the main thread for a few hundred
-        // milliseconds right when a phase or the session ended and froze the bubble's transition.
-        // One throwaway player, prepared off the main thread at launch, takes that cost early.
-        guard let url = ReminderSoundResource.sessionCompleteThud.bundleURL else { return }
+        // Keep first-use audio setup off the main thread and out of the first transition.
         Task(priority: .utility) { [soundPlayer] in
-            await soundPlayer.warmUp(with: url)
+            await soundPlayer.warmUp()
         }
     }
 
@@ -187,20 +179,47 @@ final class ReminderFeedbackPlayer: ReminderFeedbackPlaying {
 }
 
 private actor ReminderSoundPlayer {
-    private var players: [AVAudioPlayer] = []
+    // AVAudioPlayer disposes its queue on the main thread when a clip ends. Mix overlapping
+    // clips on one engine and retire each node on this actor after its last sample plays.
+    private lazy var engine = AVAudioEngine()
+    private var active: [UUID: AVAudioPlayerNode] = [:]
 
-    func warmUp(with url: URL) {
-        let player = try? AVAudioPlayer(contentsOf: url)
-        player?.prepareToPlay()
+    func warmUp() {
+        // Create the output path before any clip is attached. Preparing an empty graph can trap.
+        _ = engine.mainMixerNode
     }
 
     func play(_ url: URL) {
-        players.removeAll { !$0.isPlaying }
-        guard let player = try? AVAudioPlayer(contentsOf: url) else { return }
-        player.prepareToPlay()
-        if player.play() {
-            players.append(player)
+        guard let file = try? AVAudioFile(forReading: url) else { return }
+        // An interruption can stop the engine before the completion callbacks arrive.
+        if !engine.isRunning && !active.isEmpty {
+            active.removeAll()
+            engine = AVAudioEngine()
         }
+
+        let node = AVAudioPlayerNode()
+        engine.attach(node)
+        engine.connect(node, to: engine.mainMixerNode, format: file.processingFormat)
+        do {
+            if !engine.isRunning { try engine.start() }
+        } catch {
+            engine.detach(node)
+            return
+        }
+
+        let id = UUID()
+        active[id] = node
+        node.scheduleFile(file, at: nil, completionCallbackType: .dataPlayedBack) { [weak self] _ in
+            Task { await self?.finish(id) }
+        }
+        node.play()
+    }
+
+    private func finish(_ id: UUID) {
+        guard let node = active.removeValue(forKey: id) else { return }
+        node.stop()
+        engine.detach(node)
+        if active.isEmpty { engine.stop() }
     }
 }
 
