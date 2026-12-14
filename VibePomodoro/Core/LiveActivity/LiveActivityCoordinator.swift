@@ -21,6 +21,53 @@ final class NoopLiveActivityCoordinator: PomodoroLiveActivityCoordinating {
     func waitForPendingUpdates() async {}
 }
 
+/// Send the first step change immediately. During a burst keep only the latest card,
+/// with a deadline even if the person keeps tapping. Dates in the plan are absolute.
+struct LiveActivityStepBuffer {
+    private static let quietPeriod: Duration = .milliseconds(200)
+    // Redrawing a multi-step card can keep the extension busy for more than a second.
+    // This limit only applies while taps keep arriving less than 200 ms apart.
+    private static let maximumInterval: Duration = .seconds(3)
+
+    private(set) var pending: PomodoroLiveActivityPlan?
+    private var lastSent: ContinuousClock.Instant?
+    private var lastChange: ContinuousClock.Instant?
+
+    mutating func submit(
+        _ plan: PomodoroLiveActivityPlan,
+        after sent: PomodoroLiveActivityPlan?,
+        isAppInFront: Bool,
+        at now: ContinuousClock.Instant
+    ) -> ContinuousClock.Instant? {
+        let previous = pending ?? sent
+        pending = nil
+        guard isAppInFront, let old = previous?.state, let new = plan.state,
+              old.sessionID == new.sessionID, old.stepIndex != new.stepIndex,
+              !old.isComplete, !new.isComplete, old.isPaused == new.isPaused,
+              previous?.retires == false else {
+            lastSent = nil
+            lastChange = nil
+            return nil
+        }
+
+        defer { lastChange = now }
+        if let lastChange, now < lastChange + Self.quietPeriod,
+           let lastSent, now < lastSent + Self.maximumInterval {
+            pending = plan
+            return min(now + Self.quietPeriod, lastSent + Self.maximumInterval)
+        }
+        lastSent = now
+        return nil
+    }
+
+    mutating func take(at now: ContinuousClock.Instant) -> PomodoroLiveActivityPlan? {
+        guard let pending else { return nil }
+        self.pending = nil
+        lastSent = now
+        return pending
+    }
+}
+
 @MainActor
 final class LiveActivityCoordinator: PomodoroLiveActivityCoordinating {
     private typealias ContentState = PomodoroActivityAttributes.ContentState
@@ -47,6 +94,8 @@ final class LiveActivityCoordinator: PomodoroLiveActivityCoordinating {
     private static let logger = Logger(subsystem: "Qi.VibePomodoro", category: "LiveActivity")
 
     private var lastPlan: PomodoroLiveActivityPlan?
+    private var stepBuffer = LiveActivityStepBuffer()
+    private var stepDeadline: Task<Void, Never>?
     private var pendingUpdate: Task<Void, Never>?
     /// The live activity this process started or found. Looking it up again costs two system round
     /// trips (`activities` and `areActivitiesEnabled`) on every update.
@@ -88,7 +137,29 @@ final class LiveActivityCoordinator: PomodoroLiveActivityCoordinating {
 
     func sync(session: SessionSnapshot?, now: Date, isAppInFront: Bool) {
         let plan = PomodoroLiveActivityContent.plan(for: session, now: now, isAppInFront: isAppInFront)
+        if isAppInFront, plan == (stepBuffer.pending ?? lastPlan) { return }
 
+        stepDeadline?.cancel()
+        stepDeadline = nil
+        if let deadline = stepBuffer.submit(plan, after: lastPlan, isAppInFront: isAppInFront, at: .now) {
+            stepDeadline = Task { [weak self] in
+                try? await Task.sleep(until: deadline, clock: .continuous)
+                guard !Task.isCancelled else { return }
+                self?.flushStep()
+            }
+        } else {
+            enqueue(plan)
+        }
+    }
+
+    private func flushStep() {
+        stepDeadline = nil
+        if let latest = stepBuffer.take(at: .now) {
+            enqueue(latest)
+        }
+    }
+
+    private func enqueue(_ plan: PomodoroLiveActivityPlan) {
         // Every update in the queue is another round trip ahead of the one a tap is waiting for.
         if plan == lastPlan {
             return
@@ -108,6 +179,9 @@ final class LiveActivityCoordinator: PomodoroLiveActivityCoordinating {
     }
 
     func waitForPendingUpdates() async {
+        // Intent replies and background suspension must never wait for the burst window.
+        stepDeadline?.cancel()
+        flushStep()
         await pendingUpdate?.value
     }
 

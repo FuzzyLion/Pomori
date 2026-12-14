@@ -315,6 +315,58 @@ struct LiveActivityTests {
         #expect(afterOpening == nil)
     }
 
+    @Test func rapidStepChangesSendTheFirstAndKeepOnlyTheLatestWithABoundedDeadline() {
+        let start = Date.now
+        let clock = ContinuousClock.now
+        var buffer = LiveActivityStepBuffer()
+        var session = makeRunningSession(start: start)
+        func plan() -> PomodoroLiveActivityPlan {
+            PomodoroLiveActivityContent.plan(for: session, now: start, isAppInFront: true)
+        }
+        let initial = plan()
+        _ = PomodoroEngine.skip(session: &session, now: start)
+        let first = plan()
+        let immediate = buffer.submit(first, after: initial, isAppInFront: true, at: clock)
+        #expect(immediate == nil)
+        for i in 1...29 {
+            _ = i.isMultiple(of: 2)
+                ? PomodoroEngine.skip(session: &session, now: start.addingTimeInterval(Double(i) / 10))
+                : PomodoroEngine.goBack(session: &session, now: start.addingTimeInterval(Double(i) / 10))
+            let deadline = buffer.submit(plan(), after: first, isAppInFront: true, at: clock + .milliseconds(i * 100))
+            #expect(deadline == clock + .milliseconds(min(i * 100 + 200, 3000)))
+        }
+        let latest = buffer.take(at: clock + .seconds(3))
+        #expect(latest == plan())
+        #expect(latest != first)
+        #expect(buffer.pending == nil)
+        let nextTap = buffer.submit(first, after: latest, isAppInFront: true, at: clock + .seconds(3.2))
+        #expect(nextTap == nil)
+    }
+
+    @Test func leavingTheAppPausingOrEndingSupersedesBufferedSteps() {
+        let start = Date.now
+        let clock = ContinuousClock.now
+        var session = makeRunningSession(start: start)
+        let initial = PomodoroLiveActivityContent.plan(for: session, now: start, isAppInFront: true)
+        _ = PomodoroEngine.skip(session: &session, now: start)
+        let first = PomodoroLiveActivityContent.plan(for: session, now: start, isAppInFront: true)
+        _ = PomodoroEngine.goBack(session: &session, now: start.addingTimeInterval(0.1))
+        let back = PomodoroLiveActivityContent.plan(for: session, now: start, isAppInFront: true)
+        PomodoroEngine.pause(session: &session, now: start.addingTimeInterval(0.2))
+        let paused = PomodoroLiveActivityContent.plan(for: session, now: start, isAppInFront: true)
+        let ended = PomodoroLiveActivityContent.plan(for: nil, now: start, isAppInFront: true)
+
+        for (replacement, inFront) in [(back, false), (paused, true), (ended, true)] {
+            var buffer = LiveActivityStepBuffer()
+            _ = buffer.submit(first, after: initial, isAppInFront: true, at: clock)
+            _ = buffer.submit(back, after: first, isAppInFront: true, at: clock + .milliseconds(100))
+            #expect(buffer.pending == back)
+            let deadline = buffer.submit(replacement, after: first, isAppInFront: inFront, at: clock + .milliseconds(150))
+            #expect(deadline == nil)
+            #expect(buffer.pending == nil)
+        }
+    }
+
     // MARK: - A paused card's lifetime
 
     @Test func pausedCardRetiresWhenTheAppLeavesTheFront() throws {

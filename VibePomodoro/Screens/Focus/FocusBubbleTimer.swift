@@ -164,9 +164,14 @@ private struct BubbleVesselLayers: View {
                 glowExpansion: 0.60,
                 stepBoundaryCueProgress: 0
             )
+            .drawingGroup()
             BubbleLiquidContent(renderState: renderState, driver: driver)
-            BubbleVesselWall(phaseMorph: phaseMorph)
-            BubbleGlassRimOverlay(phaseMorph: phaseMorph, sphereSize: sphereSize)
+            // Keep the glass on either side of the liquid independent of its wave clock.
+            ZStack {
+                BubbleVesselWall(phaseMorph: phaseMorph)
+                BubbleGlassRimOverlay(phaseMorph: phaseMorph, sphereSize: sphereSize)
+            }
+            .drawingGroup()
         }
     }
 }

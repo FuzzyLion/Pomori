@@ -14,10 +14,6 @@ struct BubbleGlassBackdrop: View {
         ZStack {
             if isDark {
                 bubbleShape
-                    .fill(Color.clear)
-                    .glassEffect(.regular.tint(phaseMorph.glassTint.opacity(0.075)), in: bubbleShape)
-
-                bubbleShape
                     .fill(Color.white.opacity(0.016))
                     .mask {
                         bubbleShape
@@ -229,9 +225,27 @@ struct BubbleGlassBackdrop: View {
                     }
             }
         }
-        .shadow(color: phaseMorph.shadow.opacity(isDark ? 0.045 : 0.01), radius: isDark ? 18 : 8, y: isDark ? 9 : 3)
-        .shadow(color: Color.white.opacity(isDark ? 0.03 : 0.08), radius: isDark ? 7 : 8, y: -3)
+        // Apply both shadows once to the combined silhouette as the bubble morphs.
+        .compositingGroup()
+        .bubbleGlassShadows(color: phaseMorph.shadow, isDark: isDark)
+        .drawingGroup()
+        // Keep system glass outside the drawing group so it can sample the page.
+        .background {
+            if isDark {
+                bubbleShape
+                    .fill(Color.clear)
+                    .glassEffect(.regular.tint(phaseMorph.glassTint.opacity(0.075)), in: bubbleShape)
+                    .bubbleGlassShadows(color: phaseMorph.shadow, isDark: isDark)
+            }
+        }
         .allowsHitTesting(false)
+    }
+}
+
+private extension View {
+    func bubbleGlassShadows(color: Color, isDark: Bool) -> some View {
+        shadow(color: color.opacity(isDark ? 0.045 : 0.01), radius: isDark ? 18 : 8, y: isDark ? 9 : 3)
+            .shadow(color: Color.white.opacity(isDark ? 0.03 : 0.08), radius: isDark ? 7 : 8, y: -3)
     }
 }
 
