@@ -21,7 +21,7 @@ struct FocusScreenLayout {
     static let layoutSettlingEpsilon: CGFloat = 1
     static let immersiveLayoutRestoreFallbackDelay: Duration = .milliseconds(450)
     static let immersiveVisualFadeAnimation = Animation.easeOut(duration: 0.18)
-    static let phaseMorphAnimation = Animation.easeInOut(duration: 0.34)
+    static let phaseMorphDuration: TimeInterval = 0.34
     /// Paused unfolding after the phase, close to the primary button's own change from Pause to Resume.
     static let pausedStatusAnimation = Animation.easeInOut(duration: 0.32)
     static let phaseChromeBreathInAnimation = Animation.easeOut(duration: 0.18)

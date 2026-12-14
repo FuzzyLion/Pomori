@@ -8,48 +8,40 @@ struct BubbleTimerView: View {
 
     @State private var accumulatedWaveTime: TimeInterval = 0
     @State private var waveAnimationStart: Date?
-    @State private var morphSourcePhase: SessionPhase = .focus
-    @State private var morphTargetPhase: SessionPhase = .focus
-    /// Whether the morph is heading to the summary of a finished session.
-    @State private var morphTargetShowsSummary = false
-    @State private var morphProgress: CGFloat = 1
-    @State private var previousRenderState: BubbleRenderState?
-    @State private var liquidSourceVisuals = BubbleLiquidVisualState()
-    /// Keeps the surface moving while the liquid settles at a session's end or drains after it.
-    @State private var isSettling = false
-    @State private var settleTask: Task<Void, Never>?
+    @State private var vesselTarget: BubbleRenderState?
+    @State private var transition: BubbleTransition?
     @State private var isLowPowerModeEnabled = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     var body: some View {
         let sphereSize = FocusScreenLayout.bubbleDiameter
-        // Until `onChange` starts the morph, a new phase or the end of a session is drawn as the
-        // first frame of the morph from the previous state.
-        let isPendingTransition = previousRenderState != nil
-            && (renderState.phase != morphTargetPhase || (renderState.summary != nil) != morphTargetShowsSummary)
+        // Change the target and its transition together. Drawing the new target with the
+        // outgoing transition, even for one frame, would flash the wrong shape or fill.
+        let target = vesselTarget ?? renderState
+        let motion = reduceMotion ? nil : transition
 
-        BubbleVesselLayers(
-            renderState: renderState,
-            sourcePhase: isPendingTransition ? morphTargetPhase : morphSourcePhase,
-            targetPhase: isPendingTransition ? renderState.phase : morphTargetPhase,
-            morphProgress: isPendingTransition ? 0 : morphProgress,
-            liquidSourceVisuals: isPendingTransition
-                ? BubbleLiquidVisualState(renderState: previousRenderState ?? renderState, at: .now)
-                : liquidSourceVisuals,
-            waveClock: BubbleWaveClock(
-                accumulatedWaveTime: accumulatedWaveTime,
-                waveAnimationStart: waveAnimationStart,
-                isAnimating: renderingPolicy.animatesSurface
-            ),
-            renderingPolicy: renderingPolicy
-        )
+        TimelineView(.animation(paused: motion == nil)) { context in
+            let frame = motion?.frame(toward: target, at: context.date)
+            BubbleVesselLayers(
+                renderState: target,
+                phaseMorph: frame?.phase ?? BubblePhaseMorph(target.phase),
+                liquid: frame?.liquid,
+                waveClock: BubbleWaveClock(
+                    accumulatedWaveTime: accumulatedWaveTime,
+                    waveAnimationStart: waveAnimationStart,
+                    isAnimating: renderingPolicy.animatesSurface
+                ),
+                renderingPolicy: renderingPolicy
+            )
+        }
         .frame(width: sphereSize, height: sphereSize)
-        // The first frame of a transition is drawn at its start even when the change that caused
-        // it carries an animation: interpolating it would show the end state for a moment before
-        // the morph from `onChange` begins.
-        .transaction { transaction in
-            if isPendingTransition {
-                transaction.animation = nil
+        .task(id: transition?.start) {
+            guard let transition else { return }
+            let remaining = transition.duration - Date.now.timeIntervalSince(transition.start)
+            if remaining > 0 {
+                try? await Task.sleep(for: .seconds(remaining))
             }
+            guard !Task.isCancelled, self.transition?.start == transition.start else { return }
+            self.transition = nil
         }
         .onAppear(perform: handleAppear)
         .onChange(of: renderingPolicy.animatesSurface) { _, newValue in
@@ -62,27 +54,20 @@ struct BubbleTimerView: View {
             isLowPowerModeEnabled = ProcessInfo.processInfo.isLowPowerModeEnabled
         }
         .onDisappear {
-            settleTask?.cancel()
-            settleTask = nil
-            isSettling = false
+            transition = nil
         }
     }
 
     private var renderingPolicy: BubbleRenderingPolicy {
         BubbleRenderingPolicy(
-            isAnimating: renderState.isAnimating || isSettling,
+            isAnimating: renderState.isAnimating || transition?.changesSummary == true,
             reduceMotion: reduceMotion,
             lowPowerModeEnabled: isLowPowerModeEnabled
         )
     }
 
     private func handleAppear() {
-        previousRenderState = renderState
-        morphSourcePhase = renderState.phase
-        morphTargetPhase = renderState.phase
-        morphTargetShowsSummary = renderState.summary != nil
-        morphProgress = 1
-        liquidSourceVisuals = BubbleLiquidVisualState(renderState: renderState, at: .now)
+        vesselTarget = renderState
         if renderingPolicy.animatesSurface && waveAnimationStart == nil {
             waveAnimationStart = .now
         }
@@ -99,92 +84,75 @@ struct BubbleTimerView: View {
     }
 
     private func handleRenderStateChange(from oldValue: BubbleRenderState, to newValue: BubbleRenderState) {
-        defer {
-            previousRenderState = newValue
-        }
-
-        let summaryChanged = (oldValue.summary == nil) != (newValue.summary == nil)
-        guard oldValue.phase != newValue.phase || summaryChanged else { return }
-
-        let now = Date.now
-        let oldTargetVisuals = BubbleLiquidVisualState(renderState: oldValue, at: now)
-        liquidSourceVisuals = BubbleLiquidVisualState.interpolated(
-            from: liquidSourceVisuals,
-            to: oldTargetVisuals,
-            progress: morphProgress
+        vesselTarget = newValue
+        guard BubbleTransition.changesVessel(from: oldValue, to: newValue) else { return }
+        transition = reduceMotion ? nil : BubbleTransition(
+            interrupting: transition, from: oldValue, to: newValue, at: .now
         )
-        morphTargetShowsSummary = newValue.summary != nil
-        // The wave clock keeps running through a phase change, so the surface carries on
-        // moving instead of snapping back to its starting shape.
-
-        if reduceMotion {
-            morphSourcePhase = newValue.phase
-            morphTargetPhase = newValue.phase
-            morphProgress = 1
-            liquidSourceVisuals = BubbleLiquidVisualState(renderState: newValue, at: now)
-            return
-        }
-
-        morphSourcePhase = morphTargetPhase
-        morphTargetPhase = newValue.phase
-        morphProgress = 0
-
-        var animation = FocusScreenLayout.phaseMorphAnimation
-        if summaryChanged {
-            // When a session ends the liquid settles below the rim; Done drains it into the
-            // next session. Either way the surface moves until the liquid comes to rest.
-            let isEnding = newValue.summary != nil
-            animation = isEnding ? FocusCompletionMotion.settle : FocusCompletionMotion.drain
-            keepSurfaceMoving(for: isEnding ? FocusCompletionMotion.settleDuration : FocusCompletionMotion.drainDuration)
-        }
-
-        withAnimation(animation) {
-            morphProgress = 1
-        }
-    }
-
-    private func keepSurfaceMoving(for duration: TimeInterval) {
-        settleTask?.cancel()
-        isSettling = true
-        settleTask = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(duration))
-            guard !Task.isCancelled else { return }
-            isSettling = false
-        }
     }
 }
 
-/// The whole vessel at one point of the phase morph. SwiftUI animates `morphProgress` and
-/// redraws every layer for each frame, so the outline, glass wall, glow, liquid, and shadow
-/// change shape together. When only the outline shape was animatable, layers that cannot
-/// interpolate (the glass wall, the liquid canvas, the phase colors) jumped to the next
-/// phase on the first frame and the outline caught up with them afterwards.
-private struct BubbleVesselLayers: View, Animatable {
+/// One short-lived animation clock for every layer. Read the outgoing animation at the
+/// interruption time so reversing never jumps to an endpoint or reuses a stale liquid level.
+struct BubbleTransition {
+    struct Frame {
+        let phase: BubblePhaseMorph
+        let liquid: BubbleLiquidVisualState
+    }
+
+    let start: Date
+    let duration: TimeInterval
+    let changesSummary: Bool
+    private let source: Frame
+    private let curve: UnitCurve
+
+    static func changesVessel(from old: BubbleRenderState, to new: BubbleRenderState) -> Bool {
+        old.phase != new.phase || (old.summary == nil) != (new.summary == nil)
+    }
+
+    init(interrupting current: Self?, from old: BubbleRenderState, to new: BubbleRenderState, at now: Date) {
+        start = now
+        source = current?.frame(toward: old, at: now) ?? Frame(
+            phase: BubblePhaseMorph(old.phase),
+            liquid: BubbleLiquidVisualState(renderState: old, at: now)
+        )
+        changesSummary = (old.summary == nil) != (new.summary == nil)
+        if changesSummary {
+            let ending = new.summary != nil
+            duration = ending ? FocusCompletionMotion.settleDuration : FocusCompletionMotion.drainDuration
+            curve = ending ? FocusCompletionMotion.settle : FocusCompletionMotion.drain
+        } else {
+            duration = FocusScreenLayout.phaseMorphDuration
+            curve = .easeInOut
+        }
+    }
+
+    func frame(toward target: BubbleRenderState, at date: Date) -> Frame {
+        let fraction = min(1, max(0, date.timeIntervalSince(start) / duration))
+        let progress = curve.value(at: fraction)
+        return Frame(
+            phase: BubblePhaseMorph(from: source.phase, to: target.phase, progress: progress),
+            liquid: .interpolated(
+                from: source.liquid, to: BubbleLiquidVisualState(renderState: target, at: date), progress: progress
+            )
+        )
+    }
+}
+
+private struct BubbleVesselLayers: View {
     let renderState: BubbleRenderState
-    let sourcePhase: SessionPhase
-    let targetPhase: SessionPhase
-    var morphProgress: CGFloat
-    let liquidSourceVisuals: BubbleLiquidVisualState
+    let phaseMorph: BubblePhaseMorph
+    let liquid: BubbleLiquidVisualState?
     let waveClock: BubbleWaveClock
     let renderingPolicy: BubbleRenderingPolicy
 
-    var animatableData: CGFloat {
-        get { morphProgress }
-        set { morphProgress = newValue }
-    }
-
     var body: some View {
         let sphereSize = FocusScreenLayout.bubbleDiameter
-        let phaseMorph = BubblePhaseMorph(
-            sourcePhase: sourcePhase,
-            targetPhase: targetPhase,
-            progress: morphProgress
-        )
         let driver = BubbleLiquidDriver(
             renderState: renderState,
             waveClock: waveClock,
             phaseMorph: phaseMorph,
-            liquidSourceVisuals: liquidSourceVisuals,
+            transitionLiquid: liquid,
             renderingPolicy: renderingPolicy
         )
 
@@ -217,17 +185,13 @@ struct BubbleLiquidDriver {
     let renderState: BubbleRenderState
     let waveClock: BubbleWaveClock
     let phaseMorph: BubblePhaseMorph
-    let liquidSourceVisuals: BubbleLiquidVisualState
+    let transitionLiquid: BubbleLiquidVisualState?
     let renderingPolicy: BubbleRenderingPolicy
 
     func frame(at date: Date) -> BubbleLiquidFrame {
         let wavePhase = waveClock.phase(at: date)
         let glowExpansion = 0.44 + (sin(wavePhase * 0.42) + 1) * 0.16
-        let visuals = BubbleLiquidVisualState.interpolated(
-            from: liquidSourceVisuals,
-            to: BubbleLiquidVisualState(renderState: renderState, at: date),
-            progress: phaseMorph.clampedProgress
-        )
+        let visuals = transitionLiquid ?? BubbleLiquidVisualState(renderState: renderState, at: date)
         let profile = phaseMorph.shellProfile(for: FocusScreenLayout.bubbleDiameter)
         let boundaryCue = max(0, min(visuals.stepBoundaryCueProgress, 1))
 
@@ -250,7 +214,7 @@ struct BubbleLiquidTimeline<Content: View>: View {
     @ViewBuilder let content: (BubbleLiquidFrame) -> Content
 
     var body: some View {
-        let animates = driver.renderingPolicy.animatesSurface
+        let animates = driver.renderingPolicy.animatesSurface && driver.transitionLiquid == nil
 
         TimelineView(
             .animation(minimumInterval: BubbleRenderState.visibleAnimationRefreshInterval, paused: !animates)
@@ -260,22 +224,8 @@ struct BubbleLiquidTimeline<Content: View>: View {
     }
 }
 
-struct BubblePhaseMorph: Equatable {
-    let sourcePhase: SessionPhase
-    let targetPhase: SessionPhase
-    let progress: CGFloat
-
-    var clampedProgress: CGFloat {
-        max(0, min(progress, 1))
-    }
-
-    var shape: BubbleGlassShape {
-        BubbleGlassShape(
-            sourcePhase: sourcePhase,
-            targetPhase: targetPhase,
-            progress: clampedProgress
-        )
-    }
+extension BubblePhaseMorph {
+    var shape: BubbleGlassShape { BubbleGlassShape(morph: self) }
 
     /// Phase colors follow the morph, so the tint shifts with the outline instead of
     /// switching halfway through it.
@@ -284,26 +234,17 @@ struct BubblePhaseMorph: Equatable {
     var glassTint: Color { blended { $0.glassTint } }
 
     func blended(_ color: (SessionPhase) -> Color) -> Color {
-        let progress = clampedProgress
-        if sourcePhase == targetPhase || progress >= 1 {
-            return color(targetPhase)
-        }
-        if progress <= 0 {
-            return color(sourcePhase)
-        }
-        return color(sourcePhase).mix(with: color(targetPhase), by: Double(progress))
+        blend(color) { $0.mix(with: $1, by: Double($2)) }
     }
 
     func blendedValue(_ value: (SessionPhase) -> Double) -> Double {
-        interpolate(value(sourcePhase), value(targetPhase), clampedProgress)
+        blend(value, using: interpolate)
     }
 
     func shellProfile(for sphereSize: CGFloat) -> BubbleShellProfile {
-        BubbleShellProfile.interpolated(
-            from: sourcePhase.bubbleShellProfile(for: sphereSize),
-            to: targetPhase.bubbleShellProfile(for: sphereSize),
-            progress: clampedProgress
-        )
+        blend({ $0.bubbleShellProfile(for: sphereSize) }) {
+            BubbleShellProfile.interpolated(from: $0, to: $1, progress: $2)
+        }
     }
 }
 

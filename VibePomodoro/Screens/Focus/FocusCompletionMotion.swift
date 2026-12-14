@@ -6,11 +6,11 @@ import SwiftUI
 enum FocusCompletionMotion {
     /// The liquid settling from overfull to its resting level.
     static let settleDuration: TimeInterval = 0.9
-    static let settle = Animation.timingCurve(0.22, 1, 0.36, 1, duration: settleDuration)
+    static let settle = UnitCurve.bezier(startControlPoint: .init(x: 0.22, y: 1), endControlPoint: .init(x: 0.36, y: 1))
 
     /// Done emptying the vessel to the next session's starting level, shape, and color.
     static let drainDuration: TimeInterval = 0.95
-    static let drain = Animation.timingCurve(0.42, 0, 0.2, 1, duration: drainDuration)
+    static let drain = UnitCurve.bezier(startControlPoint: .init(x: 0.42, y: 0), endControlPoint: .init(x: 0.2, y: 1))
 
     /// The status, the round markers, and the controls changing over.
     static let chrome = Animation.easeInOut(duration: 0.3)

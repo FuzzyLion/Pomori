@@ -192,26 +192,47 @@ extension SessionPhase {
     }
 }
 
+/// A point between the three outlines. The remaining weight belongs to Focus.
+/// An interrupted transition can contain all three phases at once.
+struct BubblePhaseMorph: Equatable {
+    let shortBreak: CGFloat
+    let longBreak: CGFloat
+
+    init(_ phase: SessionPhase) {
+        shortBreak = phase == .shortBreak ? 1 : 0
+        longBreak = phase == .longBreak ? 1 : 0
+    }
+
+    init(from source: Self, to target: SessionPhase, progress: CGFloat) {
+        let end = Self(target)
+        shortBreak = interpolate(source.shortBreak, end.shortBreak, progress)
+        longBreak = interpolate(source.longBreak, end.longBreak, progress)
+    }
+
+    /// Apply identical weights to geometry, highlights, colors and wave parameters.
+    func blend<T>(_ value: (SessionPhase) -> T, using mix: (T, T, CGFloat) -> T) -> T {
+        if longBreak >= 1 { return value(.longBreak) }
+        let base: T
+        if shortBreak <= 0 {
+            base = value(.focus)
+        } else if shortBreak >= 1 - longBreak {
+            base = value(.shortBreak)
+        } else {
+            base = mix(value(.focus), value(.shortBreak), shortBreak / (1 - longBreak))
+        }
+        return longBreak > 0 ? mix(base, value(.longBreak), longBreak) : base
+    }
+}
+
 struct BubbleGlassShape: Shape {
-    let sourcePhase: SessionPhase
-    let targetPhase: SessionPhase
-    var progress: CGFloat = 1
+    let morph: BubblePhaseMorph
 
     init(phase: SessionPhase) {
-        sourcePhase = phase
-        targetPhase = phase
-        progress = 1
+        morph = BubblePhaseMorph(phase)
     }
 
-    init(sourcePhase: SessionPhase, targetPhase: SessionPhase, progress: CGFloat) {
-        self.sourcePhase = sourcePhase
-        self.targetPhase = targetPhase
-        self.progress = progress
-    }
-
-    var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
+    init(morph: BubblePhaseMorph) {
+        self.morph = morph
     }
 
     func path(in rect: CGRect) -> Path {
@@ -223,12 +244,9 @@ struct BubbleGlassShape: Shape {
         }
 
         let insetRect = rect.insetBy(dx: 0.9, dy: 0.9)
-        let geometry = BubbleShapeGeometry.interpolated(
-            from: sourcePhase.bubbleShapeGeometry,
-            to: targetPhase.bubbleShapeGeometry,
-            progress: max(0, min(progress, 1))
-        )
-
+        let geometry = morph.blend({ $0.bubbleShapeGeometry }) {
+            BubbleShapeGeometry.interpolated(from: $0, to: $1, progress: $2)
+        }
         return geometry.path(in: insetRect)
     }
 }

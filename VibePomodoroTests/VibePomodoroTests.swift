@@ -772,11 +772,45 @@ struct VibePomodoroTests {
         #expect(!reduceMotionPolicy.animatesSurface)
     }
 
+    @Test func interruptedMorphKeepsTheCurrentOutlineAndLiquidAcrossAllThreePhases() {
+        func state(_ phase: SessionPhase, progress: Double) -> BubbleRenderState {
+            BubbleRenderState(
+                phase: phase, targetEndDate: nil, remainingDuration: 60, progress: progress,
+                plannedDuration: 300, isAnimating: false, shouldTickSeconds: false, summary: nil
+            )
+        }
+
+        let focus = state(.focus, progress: 0.8)
+        let short = state(.shortBreak, progress: 0)
+        let long = state(.longBreak, progress: 0)
+        let start = Date(timeIntervalSince1970: 10_000)
+        let first = BubbleTransition(interrupting: nil, from: focus, to: short, at: start)
+        let back = start.addingTimeInterval(0.14)
+        let visible = first.frame(toward: short, at: back)
+        #expect(visible.phase.shortBreak > 0 && visible.phase.shortBreak < 1)
+        #expect(visible.liquid.fillRatio > 0.12)
+
+        let reverse = BubbleTransition(interrupting: first, from: short, to: focus, at: back)
+        let resumed = reverse.frame(toward: focus, at: back)
+        #expect(resumed.phase == visible.phase)
+        #expect(resumed.liquid == visible.liquid)
+
+        let next = back.addingTimeInterval(0.1)
+        let third = BubbleTransition(interrupting: reverse, from: focus, to: long, at: next)
+        let middle = third.frame(toward: long, at: next.addingTimeInterval(0.17))
+        #expect(middle.phase.shortBreak > 0 && middle.phase.shortBreak < visible.phase.shortBreak)
+        #expect(middle.phase.longBreak > 0)
+        #expect(middle.phase.blendedValue { $0 == .focus ? 1 : 0 } > 0)
+        let final = third.frame(toward: long, at: next.addingTimeInterval(0.4))
+        #expect(final.phase == BubblePhaseMorph(.longBreak))
+        #expect(final.liquid.fillRatio == 0.12)
+    }
+
     @Test func liquidSurfaceLightIsForDarkFocusOnly() async throws {
-        let focus = BubblePhaseMorph(sourcePhase: .focus, targetPhase: .focus, progress: 1)
-        let shortBreak = BubblePhaseMorph(sourcePhase: .shortBreak, targetPhase: .shortBreak, progress: 1)
-        let longBreak = BubblePhaseMorph(sourcePhase: .longBreak, targetPhase: .longBreak, progress: 1)
-        let halfwayToBreak = BubblePhaseMorph(sourcePhase: .focus, targetPhase: .shortBreak, progress: 0.5)
+        let focus = BubblePhaseMorph(.focus)
+        let shortBreak = BubblePhaseMorph(.shortBreak)
+        let longBreak = BubblePhaseMorph(.longBreak)
+        let halfwayToBreak = BubblePhaseMorph(from: focus, to: .shortBreak, progress: 0.5)
 
         #expect(BubbleLiquidShader.surfaceLift(for: focus, isDark: true) == 0.2)
         #expect(BubbleLiquidShader.surfaceLift(for: shortBreak, isDark: true) == 0)
