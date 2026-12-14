@@ -159,7 +159,7 @@ The app icon uses the same three outlines. Nested, they read as a target or an e
 
 ## What isn't done yet
 
-- I haven't measured rendering, heat or energy use on a real iPhone 14 Pro. Haptics, sounds and lock-screen notifications still need checking on a device. Performance with a long history isn't measured either.
+- On my iPhone 14 Pro I've only measured quick step switches, not heat or battery over a long session. I've listened to the sound styles on it, but I haven't checked sound and haptics after a call or a Bluetooth switch, or whether lock-screen notifications play the chosen style. Performance with a long history isn't measured either.
 - SwiftData and iCloud sync aren't there yet. I want the time accounting and storage settled first, and the migration has to keep the accounting, deduplication and history clearing intact. iCloud would only cover finished sessions and some settings, never a running timer.
 - Send Feedback and Share App are placeholders that say Soon.
 - On the Live Activity, a paused card's buttons take about two seconds, and the summary card stays until I open the app, because ending it without the app would need a push from a server. A session of more than four rounds that the app never sees stops at 0:00 before its end, since two drawings don't reach that far. The first tap after a step switched by itself lights up a layer I can't see, so the button seems not to react, although the tap works.
