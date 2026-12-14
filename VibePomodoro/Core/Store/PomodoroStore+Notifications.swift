@@ -168,16 +168,16 @@ extension PomodoroStore {
             let nextStep = session.steps.indices.contains(nextStepIndex) ? session.steps[nextStepIndex] : nil
 
             let message: PomodoroNotificationMessage
-            let soundResource: ReminderSoundResource
+            let cue: ReminderSoundResource.Cue
             if let nextStep {
                 message = .boundary(ending: step, starting: nextStep, targetRounds: session.targetRounds)
-                soundResource = .nextPhaseWhoosh
+                cue = .next
             } else {
                 message = .sessionComplete(
                     Self.projectedStatistics(of: session, endingAt: boundaryDate),
                     targetRounds: session.targetRounds
                 )
-                soundResource = .sessionCompleteThud
+                cue = .complete
             }
 
             plans.append(PomodoroNotificationPlan(
@@ -185,7 +185,7 @@ extension PomodoroStore {
                 title: message.title,
                 body: message.body,
                 timeInterval: max(1, boundaryDate.timeIntervalSince(now)),
-                soundResource: settings.soundEnabled ? soundResource : nil
+                soundResource: settings.soundEnabled ? ReminderSoundResource(style: settings.soundStyle, cue: cue) : nil
             ))
         }
 

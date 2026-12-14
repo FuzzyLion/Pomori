@@ -65,6 +65,16 @@ enum NotificationPermission: Equatable {
     case denied
 }
 
+enum ReminderSoundStyle: String, Codable, CaseIterable {
+    case marimba
+    case piano
+    case harp
+    case chime
+    case classic
+
+    var title: String { rawValue.capitalized }
+}
+
 struct PomodoroSettings: Codable, Equatable {
     var focusMinutes: Int = 25
     var shortBreakMinutes: Int = 5
@@ -74,6 +84,7 @@ struct PomodoroSettings: Codable, Equatable {
     var keepScreenOn: Bool = true
     var notificationsEnabled: Bool = true
     var soundEnabled: Bool = true
+    var soundStyle: ReminderSoundStyle = .marimba
     var hapticsEnabled: Bool = true
 
     var appearanceMode: PomodoroAppearanceMode = .system
@@ -92,6 +103,7 @@ struct PomodoroSettings: Codable, Equatable {
         keepScreenOn: Bool = true,
         notificationsEnabled: Bool = true,
         soundEnabled: Bool = true,
+        soundStyle: ReminderSoundStyle = .marimba,
         hapticsEnabled: Bool = true,
         appearanceMode: PomodoroAppearanceMode = .system
     ) {
@@ -102,6 +114,7 @@ struct PomodoroSettings: Codable, Equatable {
         self.keepScreenOn = keepScreenOn
         self.notificationsEnabled = notificationsEnabled
         self.soundEnabled = soundEnabled
+        self.soundStyle = soundStyle
         self.hapticsEnabled = hapticsEnabled
         self.appearanceMode = appearanceMode
     }
@@ -114,6 +127,7 @@ struct PomodoroSettings: Codable, Equatable {
         case keepScreenOn
         case notificationsEnabled
         case soundEnabled
+        case soundStyle
         case hapticsEnabled
         case appearanceMode
     }
@@ -127,6 +141,7 @@ struct PomodoroSettings: Codable, Equatable {
         self.keepScreenOn = try container.decodeIfPresent(Bool.self, forKey: .keepScreenOn) ?? true
         self.notificationsEnabled = try container.decodeIfPresent(Bool.self, forKey: .notificationsEnabled) ?? true
         self.soundEnabled = try container.decodeIfPresent(Bool.self, forKey: .soundEnabled) ?? true
+        self.soundStyle = (try? container.decode(ReminderSoundStyle.self, forKey: .soundStyle)) ?? .marimba
         self.hapticsEnabled = try container.decodeIfPresent(Bool.self, forKey: .hapticsEnabled) ?? true
         self.appearanceMode = try container.decodeIfPresent(PomodoroAppearanceMode.self, forKey: .appearanceMode) ?? .system
     }

@@ -5,6 +5,7 @@
 //  Created by Qi Wu on 15.03.26.
 //
 
+import AVFoundation
 import Foundation
 import SwiftUI
 import Testing
@@ -1026,7 +1027,7 @@ struct VibePomodoroTests {
         store.skipCurrentStep()
 
         #expect(player.playedActionBatches == [[
-            .sound(.nextPhaseWhoosh),
+            .sound(ReminderSoundResource(style: .marimba, cue: .next)),
             .haptic(.softImpact)
         ]])
     }
@@ -1053,6 +1054,7 @@ struct VibePomodoroTests {
         #expect(decoded.targetRounds == 3)
         #expect(decoded.keepScreenOn == false)
         #expect(decoded.soundEnabled == false)
+        #expect(decoded.soundStyle == .marimba)
         #expect(decoded.appearanceMode == .system)
     }
 
@@ -1512,9 +1514,9 @@ struct VibePomodoroTests {
         let plans = store.notificationPlans(now: start)
 
         #expect(plans.count == 4)
-        #expect(plans.first?.soundResource == .nextPhaseWhoosh)
-        #expect(plans.first?.soundName == "next-phase-whoosh.caf")
-        #expect(plans.dropLast().allSatisfy { $0.soundResource == .nextPhaseWhoosh })
+        #expect(plans.first?.soundResource == ReminderSoundResource(style: .marimba, cue: .next))
+        #expect(plans.first?.soundName == "marimba-next.caf")
+        #expect(plans.dropLast().allSatisfy { $0.soundResource == ReminderSoundResource(style: .marimba, cue: .next) })
     }
 
     @Test func finalNotificationUsesSessionCompleteSound() async throws {
@@ -1532,8 +1534,8 @@ struct VibePomodoroTests {
         let plans = store.notificationPlans(now: start)
 
         #expect(plans.count == 2)
-        #expect(plans.last?.soundResource == .sessionCompleteThud)
-        #expect(plans.last?.soundName == "session-complete-thud.caf")
+        #expect(plans.last?.soundResource == ReminderSoundResource(style: .marimba, cue: .complete))
+        #expect(plans.last?.soundName == "marimba-complete.caf")
     }
 
     @Test func notificationsOmitSoundWhenSoundIsDisabled() async throws {
@@ -1704,12 +1706,11 @@ struct VibePomodoroTests {
                 .phaseStarted(.shortBreak, 1)
             ],
             isForeground: true,
-            soundEnabled: true,
-            hapticsEnabled: true
+            settings: PomodoroSettings(soundStyle: .classic)
         )
 
         #expect(actions == [
-            .sound(.nextPhaseWhoosh),
+            .sound(ReminderSoundResource(style: .classic, cue: .next)),
             .haptic(.softImpact)
         ])
     }
@@ -1721,12 +1722,11 @@ struct VibePomodoroTests {
                 .sessionCompleted
             ],
             isForeground: true,
-            soundEnabled: true,
-            hapticsEnabled: true
+            settings: PomodoroSettings(soundStyle: .classic)
         )
 
         #expect(actions == [
-            .sound(.sessionCompleteThud),
+            .sound(ReminderSoundResource(style: .classic, cue: .complete)),
             .haptic(.success)
         ])
     }
@@ -1738,12 +1738,11 @@ struct VibePomodoroTests {
                 .phaseStarted(.shortBreak, 1)
             ],
             isForeground: true,
-            soundEnabled: true,
-            hapticsEnabled: true
+            settings: PomodoroSettings(soundStyle: .classic)
         )
 
         #expect(actions == [
-            .sound(.nextPhaseWhoosh),
+            .sound(ReminderSoundResource(style: .classic, cue: .next)),
             .haptic(.softImpact)
         ])
     }
@@ -1755,12 +1754,11 @@ struct VibePomodoroTests {
                 .sessionCompleted
             ],
             isForeground: true,
-            soundEnabled: true,
-            hapticsEnabled: true
+            settings: PomodoroSettings(soundStyle: .classic)
         )
 
         #expect(actions == [
-            .sound(.sessionCompleteThud),
+            .sound(ReminderSoundResource(style: .classic, cue: .complete)),
             .haptic(.success)
         ])
     }
@@ -1771,12 +1769,11 @@ struct VibePomodoroTests {
                 .phaseSkipped(.focus, 1)
             ],
             isForeground: true,
-            soundEnabled: true,
-            hapticsEnabled: true
+            settings: PomodoroSettings(soundStyle: .classic)
         )
 
         #expect(actions == [
-            .sound(.nextPhaseWhoosh),
+            .sound(ReminderSoundResource(style: .classic, cue: .next)),
             .haptic(.softImpact)
         ])
     }
@@ -1788,12 +1785,11 @@ struct VibePomodoroTests {
                 .phaseStarted(.focus, 1)
             ],
             isForeground: true,
-            soundEnabled: true,
-            hapticsEnabled: true
+            settings: PomodoroSettings(soundStyle: .classic)
         )
 
         #expect(actions == [
-            .sound(.phaseCompletePop),
+            .sound(ReminderSoundResource(style: .classic, cue: .back)),
             .haptic(.rigidImpact)
         ])
     }
@@ -1805,12 +1801,11 @@ struct VibePomodoroTests {
                 .phaseStarted(.focus, 1)
             ],
             isForeground: true,
-            soundEnabled: true,
-            hapticsEnabled: true
+            settings: PomodoroSettings(soundStyle: .classic)
         )
 
         #expect(actions == [
-            .sound(.phaseResetNotification),
+            .sound(ReminderSoundResource(style: .classic, cue: .reset)),
             .haptic(.softImpact)
         ])
     }
@@ -1821,14 +1816,13 @@ struct VibePomodoroTests {
                 .phaseStarted(.focus, 1)
             ],
             isForeground: true,
-            soundEnabled: true,
-            hapticsEnabled: true
+            settings: PomodoroSettings(soundStyle: .classic)
         )
 
         #expect(actions.isEmpty)
     }
 
-    @Test func skipCurrentStepPlaysForwardWhooshFeedback() async throws {
+    @Test func skipCurrentStepPlaysNextPhaseFeedback() async throws {
         let (defaults, suiteName) = makeDefaults()
         defer { clear(defaults, suiteName: suiteName) }
 
@@ -1846,7 +1840,7 @@ struct VibePomodoroTests {
         store.skipCurrentStep()
 
         #expect(player.playedActionBatches == [[
-            .sound(.nextPhaseWhoosh),
+            .sound(ReminderSoundResource(style: .marimba, cue: .next)),
             .haptic(.softImpact)
         ]])
     }
@@ -1872,12 +1866,12 @@ struct VibePomodoroTests {
 
         #expect(store.activeSession?.runState == .completed)
         #expect(player.playedActionBatches == [[
-            .sound(.sessionCompleteThud),
+            .sound(ReminderSoundResource(style: .marimba, cue: .complete)),
             .haptic(.success)
         ]])
     }
 
-    @Test func goBackOneStepPlaysPopFeedback() async throws {
+    @Test func goBackOneStepPlaysBackFeedback() async throws {
         let (defaults, suiteName) = makeDefaults()
         defer { clear(defaults, suiteName: suiteName) }
 
@@ -1897,7 +1891,7 @@ struct VibePomodoroTests {
         store.goBackOneStep()
 
         #expect(player.playedActionBatches == [[
-            .sound(.phaseCompletePop),
+            .sound(ReminderSoundResource(style: .marimba, cue: .back)),
             .haptic(.rigidImpact)
         ]])
     }
@@ -1920,7 +1914,7 @@ struct VibePomodoroTests {
         store.resetCurrentStep()
 
         #expect(player.playedActionBatches == [[
-            .sound(.phaseResetNotification),
+            .sound(ReminderSoundResource(style: .marimba, cue: .reset)),
             .haptic(.softImpact)
         ]])
     }
@@ -1952,9 +1946,49 @@ struct VibePomodoroTests {
         #expect(player.playedActionBatches.isEmpty)
     }
 
-    @Test func bundledReminderSoundResourcesExist() async throws {
-        for resource in ReminderSoundResource.allCases {
-            #expect(resource.bundleURL != nil)
+    @Test func soundStylePreviewsAndChangesRunningRemindersWithoutChangingTheTimer() throws {
+        let (defaults, suiteName) = makeDefaults()
+        defer { clear(defaults, suiteName: suiteName) }
+
+        let player = RecordingReminderFeedbackPlayer()
+        let scheduler = RecordingNotificationScheduler()
+        let store = makeStoreWithRunningSession(
+            settings: .default, start: .now, defaults: defaults,
+            feedbackPlayer: player, notificationScheduler: scheduler
+        )
+        let end = store.activeSession?.targetEndDate
+        store.selectSoundStyle(.harp)
+        store.selectSoundStyle(.harp)
+
+        let next = ReminderSoundResource(style: .harp, cue: .next)
+        #expect(player.playedActionBatches == [[.sound(next)], [.sound(next)]])
+        #expect(store.activeSession?.targetEndDate == end)
+        let plans = store.notificationPlans()
+        #expect(scheduler.pendingRequests.count == plans.count)
+        #expect(plans.first?.soundName == "harp-next.caf")
+        #expect(plans.last?.soundName == "harp-complete.caf")
+        let data = try #require(defaults.data(forKey: PomodoroStore.StorageKey.settings))
+        #expect(try JSONDecoder().decode(PomodoroSettings.self, from: data).soundStyle == .harp)
+
+        store.skipCurrentStep()
+        #expect(player.playedActionBatches.last == [.sound(next), .haptic(.softImpact)])
+        store.setSoundEnabled(false)
+        store.selectSoundStyle(.piano)
+        #expect(player.playedActionBatches.count == 3)
+        #expect(store.settings.soundStyle == .harp)
+        #expect(scheduler.pendingRequests.allSatisfy { $0.content.sound == nil })
+    }
+
+    @Test func bundledReminderSoundResourcesExist() throws {
+        for style in ReminderSoundStyle.allCases {
+            for cue in ReminderSoundResource.Cue.allCases {
+                let resource = ReminderSoundResource(style: style, cue: cue)
+                let url = try #require(resource.bundleURL)
+                #expect(url.lastPathComponent == resource.notificationSoundName)
+                let file = try AVAudioFile(forReading: url)
+                let duration = Double(file.length) / file.processingFormat.sampleRate
+                #expect(duration > 0 && duration < 30)
+            }
         }
     }
 

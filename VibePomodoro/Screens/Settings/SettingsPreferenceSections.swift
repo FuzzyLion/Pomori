@@ -45,12 +45,41 @@ struct SettingsAlertsSection: View {
 
                     SettingsDivider()
 
+                    if store.settings.soundEnabled {
+                        soundStyleRow
+                        SettingsDivider()
+                    }
+
                     SettingsToggleRow(
                         isOn: hapticsBinding,
                         title: "Haptics"
                     )
                 }
             }
+        }
+    }
+
+    private var soundStyleRow: some View {
+        SettingsMenuRow(title: "Sound Style") {
+            Menu {
+                ForEach(ReminderSoundStyle.allCases, id: \.self) { style in
+                    Toggle(style.title, isOn: Binding(
+                        get: { store.settings.soundStyle == style },
+                        set: { _ in store.selectSoundStyle(style) }
+                    ))
+                }
+            } label: {
+                SettingsValuePill(
+                    text: store.settings.soundStyle.title,
+                    systemImage: "chevron.up.chevron.down"
+                )
+            }
+            .buttonStyle(.plain)
+            .background { SettingsCardLiftShadow(shape: Capsule(style: .continuous)) }
+            .accessibilityLabel("Sound Style")
+            .accessibilityValue(store.settings.soundStyle.title)
+            .accessibilityHint("Choose a sound to hear a preview.")
+            .accessibilityIdentifier("settings.soundStyle")
         }
     }
 

@@ -74,6 +74,17 @@ extension PomodoroStore {
         syncNotifications()
     }
 
+    func selectSoundStyle(_ style: ReminderSoundStyle) {
+        guard settings.soundEnabled else { return }
+        if settings.soundStyle != style {
+            settings.soundStyle = style
+            persist(.settings)
+            syncNotifications()
+        }
+        // Tapping the current choice replays the preview without rescheduling reminders.
+        feedbackPlayer.play([.sound(ReminderSoundResource(style: style, cue: .next))])
+    }
+
     func setHapticsEnabled(_ enabled: Bool) {
         guard settings.hapticsEnabled != enabled else { return }
         settings.hapticsEnabled = enabled

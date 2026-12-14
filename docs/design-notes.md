@@ -71,7 +71,11 @@ This page uses SF Pro with monospaced digits. Didot stays inside the vessel, bec
 
 ## Reminders
 
-A phase ending and the next one starting count as one event and get a single response. Moving on plays a whoosh, going back a pop, a reset its own sound, and the end of a session a thud. Coming back from the background never replays the sounds I missed.
+A phase ending and the next one starting count as one event and get a single response. Back and Reset have shorter sounds, and three notes mark the end of the session. Coming back from the background never replays the sounds I missed.
+
+Under Settings → Alerts → Sound Style, choosing a sound plays the phase change once. Marimba is the default. Piano, Harp and Chime use the same cues, and Classic keeps the original whoosh, pop, reset tone and thud. The choice applies to pending notifications too.
+
+The four new styles use CC0 recordings from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e). The samples come from Marimba, Grand Piano (Steinway B), Concert Harp and Hand Chimes. Each note was trimmed, tuned and faded before mixing the cues.
 
 When the app isn't in front, a notification marks each change and says what ended and what comes next:
 

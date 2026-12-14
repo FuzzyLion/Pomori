@@ -251,6 +251,31 @@ final class VibePomodoroUITests: XCTestCase {
     }
 
     @MainActor
+    func testSettingsSoundStyleSurvivesMuting() {
+        let app = makeCleanApp(arguments: ["--open-settings", "--appearance-light"])
+        app.launch()
+
+        let menu = app.buttons["settings.soundStyle"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 8), app.debugDescription)
+        scrollUntilHittable(menu, in: app)
+        XCTAssertEqual(menu.value as? String, "Marimba")
+        attachScreenshot(named: "sound-style-light")
+        menu.tap()
+        XCTAssertTrue(app.buttons["Piano"].waitForExistence(timeout: 2), app.debugDescription)
+        attachScreenshot(named: "sound-style-choices")
+        app.buttons["Piano"].tap()
+        XCTAssertTrue(app.staticTexts["Piano"].waitForExistence(timeout: 2))
+        XCTAssertEqual(menu.value as? String, "Piano")
+
+        let sound = app.switches["Sound"]
+        sound.tap()
+        XCTAssertTrue(waitForElementToDisappear(menu, timeout: 2))
+        sound.tap()
+        XCTAssertTrue(menu.waitForExistence(timeout: 2))
+        XCTAssertEqual(menu.value as? String, "Piano")
+    }
+
+    @MainActor
     func testSettingsAppearanceMenuSwitchesBetweenModes() throws {
         let app = makeCleanApp(arguments: ["--open-settings"])
         app.launch()
@@ -270,6 +295,7 @@ final class VibePomodoroUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Dark"].waitForExistence(timeout: 2), app.debugDescription)
         app.buttons["Dark"].tap()
         XCTAssertTrue(app.staticTexts["Dark"].waitForExistence(timeout: 2), app.debugDescription)
+        attachScreenshot(named: "sound-style-dark")
 
         appearanceMenu.tap()
         XCTAssertTrue(app.buttons["Light"].waitForExistence(timeout: 2), app.debugDescription)

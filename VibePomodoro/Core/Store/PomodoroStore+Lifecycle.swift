@@ -60,8 +60,7 @@ extension PomodoroStore {
             let actions = ReminderFeedbackPlan.actions(
                 for: events,
                 isForeground: currentScenePhase == .active,
-                soundEnabled: settings.soundEnabled,
-                hapticsEnabled: settings.hapticsEnabled
+                settings: settings
             )
             if !actions.isEmpty {
                 feedbackPlayer.play(actions)

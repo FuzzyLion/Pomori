@@ -2,19 +2,28 @@ import AVFoundation
 import Foundation
 import UIKit
 
-enum ReminderSoundResource: String, CaseIterable, Equatable {
-    case phaseCompletePop = "phase-complete-pop"
-    case nextPhaseWhoosh = "next-phase-whoosh"
-    case phaseResetNotification = "phase-reset-notification"
-    case sessionCompleteThud = "session-complete-thud"
+struct ReminderSoundResource: Equatable {
+    enum Cue: String, CaseIterable {
+        case next, back, reset, complete
 
-    var fileName: String {
-        "\(rawValue).caf"
+        var classicName: String {
+            switch self {
+            case .next: "next-phase-whoosh"
+            case .back: "phase-complete-pop"
+            case .reset: "phase-reset-notification"
+            case .complete: "session-complete-thud"
+            }
+        }
     }
 
-    var notificationSoundName: String {
-        fileName
+    let style: ReminderSoundStyle
+    let cue: Cue
+
+    private var name: String {
+        style == .classic ? cue.classicName : "\(style.rawValue)-\(cue.rawValue)"
     }
+
+    var notificationSoundName: String { "\(name).caf" }
 
     var bundleURL: URL? {
         // The shipping sounds live in the main bundle. Enumerating all loaded frameworks
@@ -28,9 +37,9 @@ enum ReminderSoundResource: String, CaseIterable, Equatable {
     }
 
     private func url(in bundle: Bundle) -> URL? {
-        bundle.url(forResource: rawValue, withExtension: "caf")
-            ?? bundle.url(forResource: rawValue, withExtension: "caf", subdirectory: "Sounds")
-            ?? bundle.url(forResource: rawValue, withExtension: "caf", subdirectory: "Resources/Sounds")
+        bundle.url(forResource: name, withExtension: "caf")
+            ?? bundle.url(forResource: name, withExtension: "caf", subdirectory: "Sounds")
+            ?? bundle.url(forResource: name, withExtension: "caf", subdirectory: "Resources/Sounds")
     }
 }
 
@@ -51,70 +60,39 @@ enum ReminderFeedbackPlan {
     static func actions(
         for events: [PomodoroEvent],
         isForeground: Bool,
-        soundEnabled: Bool,
-        hapticsEnabled: Bool
+        settings: PomodoroSettings
     ) -> [ReminderFeedbackAction] {
         guard isForeground else { return [] }
 
+        let cue: ReminderSoundResource.Cue
+        let haptic: ReminderHaptic
         if events.contains(.sessionCompleted) {
-            return actions(
-                sound: .sessionCompleteThud,
-                haptic: .success,
-                soundEnabled: soundEnabled,
-                hapticsEnabled: hapticsEnabled
-            )
-        }
-
-        if events.contains(where: { if case .phaseReset = $0 { return true }; return false }) {
-            return actions(
-                sound: .phaseResetNotification,
-                haptic: .softImpact,
-                soundEnabled: soundEnabled,
-                hapticsEnabled: hapticsEnabled
-            )
-        }
-
-        if events.contains(where: { if case .phaseRewound = $0 { return true }; return false }) {
-            return actions(
-                sound: .phaseCompletePop,
-                haptic: .rigidImpact,
-                soundEnabled: soundEnabled,
-                hapticsEnabled: hapticsEnabled
-            )
-        }
-
-        if events.contains(where: { event in
+            cue = .complete
+            haptic = .success
+        } else if events.contains(where: { if case .phaseReset = $0 { return true }; return false }) {
+            cue = .reset
+            haptic = .softImpact
+        } else if events.contains(where: { if case .phaseRewound = $0 { return true }; return false }) {
+            cue = .back
+            haptic = .rigidImpact
+        } else if events.contains(where: { event in
             if case .phaseCompleted = event { return true }
             if case .phaseSkipped = event { return true }
             return false
         }) {
-            return actions(
-                sound: .nextPhaseWhoosh,
-                haptic: .softImpact,
-                soundEnabled: soundEnabled,
-                hapticsEnabled: hapticsEnabled
-            )
+            cue = .next
+            haptic = .softImpact
+        } else {
+            return []
         }
 
-        return []
-    }
-
-    private static func actions(
-        sound: ReminderSoundResource,
-        haptic: ReminderHaptic,
-        soundEnabled: Bool,
-        hapticsEnabled: Bool
-    ) -> [ReminderFeedbackAction] {
         var actions: [ReminderFeedbackAction] = []
-
-        if soundEnabled {
-            actions.append(.sound(sound))
+        if settings.soundEnabled {
+            actions.append(.sound(ReminderSoundResource(style: settings.soundStyle, cue: cue)))
         }
-
-        if hapticsEnabled {
+        if settings.hapticsEnabled {
             actions.append(.haptic(haptic))
         }
-
         return actions
     }
 }
