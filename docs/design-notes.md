@@ -88,7 +88,7 @@ When the app isn't in front, a notification marks each change and says what ende
 
 While the app is open, only its own sound and haptic play, so nothing happens twice.
 
-I mark the notifications Time Sensitive. If an iOS Focus like Work holds a reminder back, a break passes without me noticing. That needs a paid developer account. I sign the app with a free one for now, so iOS delivers them as ordinary notifications.
+I mark the notifications Time Sensitive. If an iOS Focus like Work holds a reminder back, a break passes without me noticing. That needs an entitlement a free developer account can't get. I sign the app with a free one for now, and the release IPA doesn't include the entitlement, so iOS delivers them as ordinary notifications.
 
 The app asks for notification permission on the first Start, since nothing needs a reminder before that.
 
