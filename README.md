@@ -1,6 +1,6 @@
 # Pomori
 
-Pomori is an iOS Pomodoro timer I'm building in SwiftUI. The timer is a glass vessel that fills up as time passes, and the full focus and break cycle already works. A Live Activity puts the same vessel and countdown on the Lock Screen and in the Dynamic Island.
+Pomori is an iOS Pomodoro timer I'm building in SwiftUI. The timer is a glass vessel that fills up as time passes. A Live Activity puts the same vessel and countdown on the Lock Screen and in the Dynamic Island. Version 1.0.0 is out as an IPA for [sideloading](#install).
 
 AI agents wrote the code. I do the UI design and the review, and many of the ideas are mine. I read up on SwiftUI along the way. The [design notes](docs/design-notes.md) explain the decisions behind it.
 
@@ -30,6 +30,10 @@ Each phase has its own shape, and all three stand on the same baseline so the ve
 The digits sit inside the glass, and a Metal shader lets the liquid tint and bend the part below the surface. When a session ends, the countdown turns into the focus total in the same vessel.
 
 I also wanted the statistics to be easy to explain. If I skip a focus block after five minutes, those five minutes count, but the block doesn't. Paused time doesn't count at all. The summary leads with focus time instead of total time, so long breaks can't pad the number.
+
+## Install
+
+Pomori isn't on the App Store. The [latest release](https://github.com/FuzzyLion/Pomori/releases/latest) has an unsigned IPA for iOS 26.2 and later, with the sideloading steps in its notes. Use a tool that signs the app extension too, and keep the extension if it asks, because the Live Activity needs it.
 
 ## Run locally
 
