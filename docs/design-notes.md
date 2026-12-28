@@ -10,7 +10,7 @@ The app has three pages, Focus, Productivity and Settings, and everything stays 
 
 | Phase | Default | Shape | Color |
 | --- | --- | --- | --- |
-| Focus | 25 min | Upright drop, full low down and gathered toward the top | Amber Gold |
+| Focus | 25 min | Upright drop, full low down and gathered toward the top | Amber Gold in light mode, Moonlight Gold in dark mode |
 | Short Break | 5 min | Rising bubble, wider high up and gently leaning | Soft Mist |
 | Long Break | 15 min | Broad, low vessel at rest | Soft Jade |
 
@@ -18,11 +18,13 @@ Focus is taller than it is wide, so it can't be mistaken for the long break. All
 
 Making it look like glass came down to a lot of small things. An early outline bent sharply where its curves met and looked cut, so the outlines now curve smoothly all the way around. The wall has visible thickness, and the liquid meets it with no gaps. Light comes from the upper left and casts a soft shadow to the lower right. A caustic in that shadow brightens as the vessel fills. Seen slightly from above, the surface is an ellipse with two layers of waves. The liquid gets deeper in color where light travels further through it.
 
-In dark mode the amber read as tea, so the Focus liquid now keeps a little warmer light just below the surface. I kept it gentle. A stronger version pulled the submerged half of the digits down to about 2.7:1 contrast at mid fill, and this one keeps about 3.2:1. The breaks don't get it, since mist and jade don't turn brown in the dark.
+In dark mode the glass looked like acrylic. The whole top half was gray and the rim caught about the same amount of light all the way around. I kept the center clear. A narrow reflection curves around the upper left, and the lower right picks up the color of the liquid as it rises.
+
+I tried three lighter shades of amber for Focus. Even the palest looked too yellow next to the two breaks. I settled on Moonlight Gold, a faint warm tint with most of the gold in the submerged digits and the light along the wall. Mist and jade kept their colors.
 
 | Focus | Short break | Long break |
 | :---: | :---: | :---: |
-| <img src="screenshots/focus-dark.png" alt="Paused amber Focus vessel, dark mode" width="230"> | <img src="screenshots/short-break-dark.png" alt="Paused pale leaning short-break vessel, dark mode" width="230"> | <img src="screenshots/long-break-dark.png" alt="Paused broad jade long-break vessel, dark mode" width="230"> |
+| <img src="screenshots/focus-dark.png" alt="Paused Focus vessel with pale gold liquid in dark mode" width="230"> | <img src="screenshots/short-break-dark.png" alt="Paused pale leaning short-break vessel, dark mode" width="230"> | <img src="screenshots/long-break-dark.png" alt="Paused broad jade long-break vessel, dark mode" width="230"> |
 
 The countdown is set in Didot Bold. It sits inside the glass as a thin solid, with a lit bevel and a soft shadow on the back wall. Below the surface the liquid tints and bends it. At the waterline that bend is only a small kink, never a second digit.
 
@@ -40,7 +42,7 @@ I left duration changes off the vessel. Dragging it could change the time by acc
 
 The main button sits under the vessel, with Back and Skip on either side and Reset and Finish early at the top. Buttons that aren't useful yet disappear but keep their place, so the main button never moves.
 
-Pause stays neutral, so the vessel stays the strongest color while a step runs. Start, Resume and Done get a light wash of the phase color. In dark mode that wash turned khaki over the glass, so on Focus it borrows the warmer amber from the liquid.
+Pause stays neutral, so the vessel stays the strongest color while a step runs. Start, Resume and Done get a light wash of the phase color. In dark mode that wash turned khaki over the glass, so I kept a richer amber for the Focus buttons.
 
 The status line adds Paused while a step is paused. Before that, a paused countdown and a running one looked the same at a glance. Tapping the background hides everything except the vessel. I don't dim the digits there, because numbers that stop changing are cue enough, and dimming would drop them below 3:1.
 
@@ -159,7 +161,7 @@ The app icon uses the same three outlines. Nested, they read as a target or an e
 
 ## What isn't done yet
 
-- On my iPhone 14 Pro I've only measured quick step switches, not heat or battery over a long session. I've listened to the sound styles on it, but I haven't checked sound and haptics after a call or a Bluetooth switch, or whether lock-screen notifications play the chosen style. Performance with a long history isn't measured either.
+- On my iPhone 14 Pro I've measured rapid taps and the first automatic switch to a short break in dark mode. I haven't measured heat or battery over a long session. I've listened to the sound styles on it, but I haven't checked sound and haptics after a call or a Bluetooth switch, or whether lock-screen notifications play the chosen style. Performance with a long history isn't measured either.
 - SwiftData and iCloud sync aren't there yet. I want the time accounting and storage settled first, and the migration has to keep the accounting, deduplication and history clearing intact. iCloud would only cover finished sessions and some settings, never a running timer.
 - Send Feedback and Share App are placeholders that say Soon.
 - On the Live Activity, a paused card's buttons take about two seconds, and the summary card stays until I open the app, because ending it without the app would need a push from a server. A session of more than four rounds that the app never sees stops at 0:00 before its end, since two drawings don't reach that far. The first tap after a step switched by itself lights up a layer I can't see, so the button seems not to react, although the tap works.

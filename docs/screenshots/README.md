@@ -1,14 +1,14 @@
 # Screenshot gallery
 
-The 21 app screenshots are untouched simulator captures from an iPhone 18 Pro on iOS 27.2, taken on 18 November 2026. The nine [Live Activity](#live-activity) images come from the same simulator on 5 and 7 December 2026 and are cropped, except StandBy, which is a full screenshot from my iPhone 14 Pro. The sessions and history in them are generated test data. The [README](../../README.md) and the [design notes](../design-notes.md) each use a few of them.
+I took the 21 app screenshots on an iPhone 18 Pro simulator running iOS 27.2. I updated the four dark vessel screenshots on 28 December 2026. They show the new glass and the lighter Focus liquid in version 1.1.0. The nine [Live Activity](#live-activity) images come from the same simulator on 5 and 7 December 2026 and are cropped, except StandBy, which is a full screenshot from my iPhone 14 Pro. The sessions and history in them are generated test data. The [README](../../README.md) and the [design notes](../design-notes.md) each use a few of them.
 
 ## Capture environment
 
 | Detail | Value |
 | --- | --- |
-| App source revision | `b2b141e1472d` |
+| Original app captures | `b2b141e1472d`, 18 November 2026 |
 | Build | Debug, `VibePomodoro` iOS scheme |
-| Toolchain | Xcode 27.2, build 27B52 |
+| Toolchain | Xcode 27.3 (27C47) for the four updated dark vessels, Xcode 27.2 (27B52) for the original captures |
 | Device | iPhone 18 Pro |
 | Runtime | iOS 27.2 |
 | Image size | 1206 × 2622 pixels, portrait |
@@ -26,15 +26,15 @@ Each phase is paused halfway through its step, so the liquid and the countdown h
 
 | Phase | Light | Dark |
 | --- | :---: | :---: |
-| Focus · 12:30 left in round 2 | <img src="focus-light.png" alt="Paused amber Focus vessel, light mode" width="230"> | <img src="focus-dark.png" alt="Paused amber Focus vessel, dark mode" width="230"> |
-| Short Break · 02:30 left after round 1 | <img src="short-break-light.png" alt="Paused pale leaning short-break vessel, light mode" width="230"> | <img src="short-break-dark.png" alt="Paused pale leaning short-break vessel, dark mode" width="230"> |
-| Long Break · 07:30 left after round 4 | <img src="long-break-light.png" alt="Paused broad jade long-break vessel, light mode" width="230"> | <img src="long-break-dark.png" alt="Paused broad jade long-break vessel, dark mode" width="230"> |
+| Focus · 12:30 left in round 2 | <img src="focus-light.png" alt="Paused amber Focus vessel, light mode" width="230"> | <img src="focus-dark.png" alt="Paused Focus vessel with pale gold liquid in dark mode" width="230"> |
+| Short Break · 02:30 left after round 1 | <img src="short-break-light.png" alt="Paused pale leaning short-break vessel, light mode" width="230"> | <img src="short-break-dark.png" alt="Leaning short-break vessel with mist blue liquid and a curved reflection in dark mode" width="230"> |
+| Long Break · 07:30 left after round 4 | <img src="long-break-light.png" alt="Paused broad jade long-break vessel, light mode" width="230"> | <img src="long-break-dark.png" alt="Broad long-break vessel with jade reflected in its lower wall in dark mode" width="230"> |
 
 ### Finishing and immersion
 
 | Finished early · Light | Finished early · Dark | Immersive · Light |
 | :---: | :---: | :---: |
-| <img src="focus-finished-light.png" alt="Light early-completion summary inside the amber vessel" width="230"> | <img src="focus-finished-dark.png" alt="Dark early-completion summary inside the amber vessel" width="230"> | <img src="focus-immersive-light.png" alt="Light Focus vessel with controls, status bar, and tab bar hidden" width="230"> |
+| <img src="focus-finished-light.png" alt="Light early-completion summary inside the amber vessel" width="230"> | <img src="focus-finished-dark.png" alt="Dark early-completion summary showing 37m above pale gold liquid" width="230"> | <img src="focus-immersive-light.png" alt="Light Focus vessel with controls, status bar, and tab bar hidden" width="230"> |
 
 The completion images come from tapping Finish early in the Focus fixture above. That session has 37 minutes 30 seconds of focus, 5 minutes of breaks and one completed block, so the vessel reads 37m. VoiceOver reads the exact duration.
 
