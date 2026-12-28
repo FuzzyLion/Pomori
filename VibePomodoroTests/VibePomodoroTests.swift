@@ -807,18 +807,45 @@ struct VibePomodoroTests {
         #expect(final.liquid.fillRatio == 0.12)
     }
 
-    @Test func liquidSurfaceLightIsForDarkFocusOnly() async throws {
+    @Test func darkGlassRadiiFollowTheOutlineAcrossTheSeamAndDuringMorphs() {
+        let size = FocusScreenLayout.bubbleDiameter
+        let rect = CGRect(x: 0, y: 0, width: size, height: size)
+        let halfway = BubblePhaseMorph(from: BubblePhaseMorph(.focus), to: .shortBreak, progress: 0.5)
+        let interrupted = BubblePhaseMorph(from: halfway, to: .longBreak, progress: 0.35)
+        for morph in [BubblePhaseMorph(.focus), BubblePhaseMorph(.shortBreak), BubblePhaseMorph(.longBreak),
+                      halfway, interrupted] {
+            let profile = BubbleGlassProfile.profile(for: morph)
+            let path = morph.shape.path(in: rect)
+            #expect(profile.radii.first == profile.radii.last)
+            #expect(profile.radii.allSatisfy { $0.isFinite && $0 > 0 })
+            // Sample the original Beziers more densely than the glass shader and compare
+            // distances directly. Path.contains flattens curves near the boundary.
+            let count = profile.radii.count - 1
+            let errors = BubbleVessel.polygon(of: path, curveSteps: 100).map { point in
+                let x = point.x - profile.center.x
+                let y = point.y - profile.center.y
+                let t = (atan2(y, x) / .pi + 1) * Double(count) / 2
+                let index = min(Int(t), count - 1)
+                let r0 = Double(profile.radii[index])
+                let r1 = Double(profile.radii[index + 1])
+                return abs(hypot(x, y) - (r0 + (r1 - r0) * (t - Double(index))))
+            }
+            #expect((errors.max() ?? .infinity) < 0.05)
+        }
+    }
+
+    @Test func moonlightLiquidFollowsDarkFocusThroughTransitions() async throws {
         let focus = BubblePhaseMorph(.focus)
         let shortBreak = BubblePhaseMorph(.shortBreak)
         let longBreak = BubblePhaseMorph(.longBreak)
         let halfwayToBreak = BubblePhaseMorph(from: focus, to: .shortBreak, progress: 0.5)
 
-        #expect(BubbleLiquidShader.surfaceLift(for: focus, isDark: true) == 0.2)
-        #expect(BubbleLiquidShader.surfaceLift(for: shortBreak, isDark: true) == 0)
-        #expect(BubbleLiquidShader.surfaceLift(for: longBreak, isDark: true) == 0)
-        #expect(BubbleLiquidShader.surfaceLift(for: focus, isDark: false) == 0)
+        #expect(BubbleLiquidShader.moonlightWeight(for: focus, isDark: true) == 1)
+        #expect(BubbleLiquidShader.moonlightWeight(for: shortBreak, isDark: true) == 0)
+        #expect(BubbleLiquidShader.moonlightWeight(for: longBreak, isDark: true) == 0)
+        #expect(BubbleLiquidShader.moonlightWeight(for: focus, isDark: false) == 0)
         // It fades with the phase change instead of switching off at some point in it.
-        #expect(abs(BubbleLiquidShader.surfaceLift(for: halfwayToBreak, isDark: true) - 0.1) < 0.0001)
+        #expect(abs(BubbleLiquidShader.moonlightWeight(for: halfwayToBreak, isDark: true) - 0.5) < 0.0001)
     }
 
     @Test func darkFocusButtonUsesTheRicherAmberAndBreaksKeepTheirWash() async throws {

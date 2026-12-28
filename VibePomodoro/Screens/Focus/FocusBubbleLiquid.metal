@@ -78,7 +78,7 @@ float squared(float x) {
 // bounds:    the inside of the glass: top, bottom, left, right
 // sections:  (left, right) pairs on rows from its top to its bottom, then as many (top, bottom)
 //            pairs on columns from its left to its right
-// lift:      light just below the surface, 0 for none
+// moonlight: weight of the pale gold material during a dark Focus transition
 [[ stitchable ]] half4 bubbleLiquid(
     float2 position,
     SwiftUI::Layer layer,
@@ -94,7 +94,7 @@ float squared(float x) {
     float4 bounds,
     device const float *sections,
     int sectionCount,
-    float lift
+    float moonlight
 ) {
     float2 q = position;
     float4 dry = float4(layer.sample(q));
@@ -171,20 +171,13 @@ float squared(float x) {
         * smoothstep(0.30, 0.85, q.y / size.y);
     light += glow * rim * (dark ? 0.30 : 0.35);
 
-    // Light that enters through the surface scatters a short way down before the liquid absorbs
-    // it, so the top of the liquid stays lit. It has already crossed some liquid, which leaves it
-    // a richer tint than the glow: each channel squared, scaled back to the brightest.
-    if (lift > 0.0) {
-        float3 rich = tint * tint / max(max(tint.r, tint.g), max(tint.b, 0.05));
-        light += rich * exp(-depthBelow / 40.0) * lift;
-    }
-
+    float threads = 0.0;
     if (look.w > 0.0) {
         float t = waveState.w;
-        float threadLight = bubble::threads(q / 34.0, t * 0.55) * 0.7 + bubble::threads(q / 22.0 + 7.3, t * 0.7) * 0.3;
+        threads = bubble::threads(q / 34.0, t * 0.55) * 0.7 + bubble::threads(q / 22.0 + 7.3, t * 0.7) * 0.3;
         float gather = smoothstep(0.45, 0.98, q.y / size.y) * smoothstep(-0.3, 0.7, u) * smoothstep(10.0, 48.0, depthBelow);
         float depth = clamp((look.z - 0.06) / 0.45, 0.0, 1.0);
-        light += glow * threadLight * gather * depth * look.w * (dark ? 0.06 : 0.03);
+        light += glow * threads * gather * depth * look.w * (dark ? 0.06 : 0.03);
     }
 
     // The glass behind the liquid is not in this layer, so the liquid is returned as a
@@ -192,6 +185,27 @@ float squared(float x) {
     // scatters. `backdropColor` approximates that glass so its tint can be reproduced.
     float alpha = 1.0 - (1.0 - behind.a) * leastTransmitted;
     float3 rgb = behind.rgb * transmitted + light + (1.0 - behind.a) * backdrop * (transmitted - leastTransmitted);
+
+    // In dark Focus the center transmits the page. A cool reflection sits just below
+    // the surface and the warm light gathers against the opposite wall. Keep the
+    // submerged digits gold without dyeing the whole vessel the same color.
+    if (moonlight > 0.0) {
+        float2 mid = float2(bounds.z + bounds.w, bounds.x + bounds.y) * 0.5;
+        float2 uv = (q - mid) / (0.5 * float2(bounds.w - bounds.z, bounds.y - bounds.x));
+        float bottom = smoothstep(0.10, 0.99, uv.y + 0.14 * uv.x);
+        float sides = smoothstep(0.47, 1.0, abs(u));
+        float under = exp(-depthBelow / 24.0);
+        float right = smoothstep(0.2, 0.94, uv.x * 0.75 + uv.y * 0.69);
+        float opacity = 0.17 + 0.078 * under + 0.068 * sides + 0.109 * bottom + 0.045 * exp(-wall / 12.0);
+        float3 body = mix(float3(1.0, 0.911, 0.685), float3(0.90, 0.94, 0.99), 0.38 * under + 0.25 * sides);
+        float shine = 0.16 * right * exp(-wall / 16.0) + rim * 0.23
+            + threads * smoothstep(0.025, 0.35, look.z) * right * smoothstep(4.0, 38.0, depthBelow) * look.w * 0.073;
+        float3 color = mix(body * opacity, float3(1.0, 0.818, 0.46), shine);
+        opacity = mix(opacity, 1.0, shine);
+        float3 lettering = min(behind.rgb * float3(1.0, 0.89, 0.612) * 1.07, float3(behind.a));
+        rgb = mix(rgb, lettering + color * (1.0 - behind.a), moonlight);
+        alpha = mix(alpha, behind.a + opacity * (1.0 - behind.a), moonlight);
+    }
 
     // A thin denser edge where the liquid meets the glass.
     float edge = exp(-wall / 1.3) * 0.28;
@@ -205,6 +219,8 @@ float squared(float x) {
         // The far part of the surface mirrors its surroundings; nearer, it looks into the liquid.
         float fresnel = mix(0.45, 0.06, ts) * onSurface;
         float3 sky = dark ? mix(glow, float3(1.0), 0.35) * 0.5 : float3(1.0);
+        fresnel = mix(fresnel, mix(0.39, 0.043, ts) * onSurface * (1.0 - 0.87 * behind.a), moonlight);
+        sky = mix(sky, float3(1.0, 0.922, 0.720), moonlight);
         rgb = rgb * (1.0 - fresnel) + sky * fresnel;
         alpha = alpha * (1.0 - fresnel) + fresnel;
 
@@ -224,6 +240,8 @@ float squared(float x) {
         float side = clamp(us * 0.5 + 0.5, 0.0, 1.0);
         float farLine = exp(-bubble::squared((q.y - farY) / 0.55)) * fade * mix(1.0, 0.45, side) * (dark ? 0.55 : 0.40);
         float nearLine = exp(-bubble::squared((q.y - nearY) / 0.55)) * fade * mix(1.0, 0.6, side) * (dark ? 0.60 : 0.50);
+        nearLine *= mix(1.0, 0.88 * (1.0 - 0.83 * behind.a), moonlight);
+        glow = mix(glow, float3(1.0, 0.946, 0.743), moonlight);
         float3 deep = float3(deepColor.rgb) * 0.8;
         rgb = mix(rgb, dark ? float3(1.0) : deep, farLine);
         alpha = mix(alpha, 1.0, farLine);

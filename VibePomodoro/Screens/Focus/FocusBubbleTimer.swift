@@ -140,6 +140,8 @@ struct BubbleTransition {
 }
 
 private struct BubbleVesselLayers: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let renderState: BubbleRenderState
     let phaseMorph: BubblePhaseMorph
     let liquid: BubbleLiquidVisualState?
@@ -167,11 +169,12 @@ private struct BubbleVesselLayers: View {
             .drawingGroup()
             BubbleLiquidContent(renderState: renderState, driver: driver)
             // Keep the glass on either side of the liquid independent of its wave clock.
-            ZStack {
-                BubbleVesselWall(phaseMorph: phaseMorph)
-                BubbleGlassRimOverlay(phaseMorph: phaseMorph, sphereSize: sphereSize)
+            if colorScheme == .dark {
+                BubbleDarkGlass(driver: driver)
+            } else {
+                BubbleLightGlass(phaseMorph: phaseMorph, sphereSize: sphereSize)
+                    .drawingGroup()
             }
-            .drawingGroup()
         }
     }
 }
@@ -193,10 +196,14 @@ struct BubbleLiquidDriver {
     let transitionLiquid: BubbleLiquidVisualState?
     let renderingPolicy: BubbleRenderingPolicy
 
+    func visuals(at date: Date) -> BubbleLiquidVisualState {
+        transitionLiquid ?? BubbleLiquidVisualState(renderState: renderState, at: date)
+    }
+
     func frame(at date: Date) -> BubbleLiquidFrame {
         let wavePhase = waveClock.phase(at: date)
         let glowExpansion = 0.44 + (sin(wavePhase * 0.42) + 1) * 0.16
-        let visuals = transitionLiquid ?? BubbleLiquidVisualState(renderState: renderState, at: date)
+        let visuals = visuals(at: date)
         let profile = phaseMorph.shellProfile(for: FocusScreenLayout.bubbleDiameter)
         let boundaryCue = max(0, min(visuals.stepBoundaryCueProgress, 1))
 
@@ -236,7 +243,6 @@ extension BubblePhaseMorph {
     /// switching halfway through it.
     var tint: Color { blended { $0.tintColor } }
     var shadow: Color { blended { $0.shadowColor } }
-    var glassTint: Color { blended { $0.glassTint } }
 
     func blended(_ color: (SessionPhase) -> Color) -> Color {
         blend(color) { $0.mix(with: $1, by: Double($2)) }

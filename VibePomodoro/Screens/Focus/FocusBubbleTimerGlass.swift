@@ -13,77 +13,7 @@ struct BubbleGlassBackdrop: View {
 
         ZStack {
             if isDark {
-                bubbleShape
-                    .fill(Color.white.opacity(0.016))
-                    .mask {
-                        bubbleShape
-                            .fill(
-                                LinearGradient(
-                                    colors: [
-                                        Color.white,
-                                        Color.white.opacity(0.26),
-                                        Color.clear
-                                    ],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-                    }
-
-                bubbleShape
-                    .fill(phaseMorph.glassTint.opacity(0.095))
-
-                bubbleShape
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(0.06),
-                                Color.clear,
-                                Color.black.opacity(0.09)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .mask {
-                        bubbleShape
-                            .fill(
-                                LinearGradient(
-                                    colors: [
-                                        Color.white,
-                                        Color.white.opacity(0.42),
-                                        Color.clear
-                                    ],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-                    }
-
-                bubbleShape
-                    .fill(
-                        RadialGradient(
-                            colors: [
-                                Color.white.opacity(0.045),
-                                Color.clear
-                            ],
-                            center: .top,
-                            startRadius: 0,
-                            endRadius: sphereSize * 0.30
-                        )
-                    )
-
-                bubbleShape
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color.clear,
-                                Color.black.opacity(0.07)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
+                bubbleShape.fill(Color.black.opacity(0.26))
             } else {
                 bubbleShape
                     .fill(Color(red: 0.90, green: 0.91, blue: 0.93).opacity(0.215))
@@ -234,7 +164,8 @@ struct BubbleGlassBackdrop: View {
             if isDark {
                 bubbleShape
                     .fill(Color.clear)
-                    .glassEffect(.regular.tint(phaseMorph.glassTint.opacity(0.075)), in: bubbleShape)
+                    .glassEffect(.clear, in: bubbleShape)
+                    .opacity(0.22)
                     .bubbleGlassShadows(color: phaseMorph.shadow, isDark: isDark)
             }
         }
@@ -249,50 +180,58 @@ private extension View {
     }
 }
 
-struct BubbleGlassRimOverlay: View {
-    @Environment(\.colorScheme) private var colorScheme
-
+struct BubbleLightGlass: View {
     let phaseMorph: BubblePhaseMorph
     let sphereSize: CGFloat
 
     var body: some View {
-        let isDark = colorScheme == .dark
         let bubbleShape = phaseMorph.shape
         let profile = phaseMorph.shellProfile(for: sphereSize)
 
         ZStack {
+            BubbleWallShape(phaseMorph: phaseMorph)
+                .fill(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.85), Color.white.opacity(0.25), phaseMorph.shadow.opacity(0.10)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    style: FillStyle(eoFill: true)
+                )
+
+            BubbleInnerShape(phaseMorph: phaseMorph)
+                .stroke(Color.black.opacity(0.07), lineWidth: 0.7)
+
             bubbleShape
-                .stroke(Color.white.opacity(isDark ? 0.30 : 0.68), lineWidth: isDark ? 1.0 : 1.15)
+                .stroke(Color.white.opacity(0.68), lineWidth: 1.15)
 
             bubbleShape
                 .stroke(
                     LinearGradient(
                         colors: [
-                            Color.white.opacity(isDark ? 0.26 : 0.40),
-                            Color.white.opacity(isDark ? 0.06 : 0.14),
-                            Color.black.opacity(isDark ? 0.12 : 0.04)
+                            Color.white.opacity(0.40),
+                            Color.white.opacity(0.14),
+                            Color.black.opacity(0.04)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
-                    lineWidth: isDark ? 1.25 : 1.35
+                    lineWidth: 1.35
                 )
-                .blur(radius: isDark ? 0.26 : 0.22)
+                .blur(radius: 0.22)
 
-            if !isDark {
-                // On a light page a faint dark edge keeps the silhouette readable.
-                bubbleShape
-                    .stroke(Color.black.opacity(0.11), lineWidth: 0.58)
-                    .blur(radius: 0.16)
-                    .offset(y: 0.7)
-            }
+            // On a light page a faint dark edge keeps the silhouette readable.
+            bubbleShape
+                .stroke(Color.black.opacity(0.11), lineWidth: 0.58)
+                .blur(radius: 0.16)
+                .offset(y: 0.7)
 
             Ellipse()
                 .fill(
                     LinearGradient(
                         colors: [
-                            Color.white.opacity(isDark ? 0.20 : 0.28),
-                            Color.white.opacity(isDark ? 0.05 : 0.10),
+                            Color.white.opacity(0.28),
+                            Color.white.opacity(0.10),
                             Color.clear
                         ],
                         startPoint: .top,
@@ -300,7 +239,7 @@ struct BubbleGlassRimOverlay: View {
                     )
                 )
                 .frame(width: profile.upperSpecularSize.width, height: profile.upperSpecularSize.height)
-                .blur(radius: isDark ? 7 : 9)
+                .blur(radius: 9)
                 .rotationEffect(.degrees(profile.upperSpecularRotation))
                 .offset(profile.upperSpecularOffset)
                 .mask(bubbleShape)
@@ -309,7 +248,7 @@ struct BubbleGlassRimOverlay: View {
                 .fill(
                     RadialGradient(
                         colors: [
-                            Color.white.opacity(isDark ? 0.11 : 0.15),
+                            Color.white.opacity(0.15),
                             Color.clear
                         ],
                         center: .center,
@@ -318,7 +257,7 @@ struct BubbleGlassRimOverlay: View {
                     )
                 )
                 .frame(width: profile.shoulderSpecularSize.width, height: profile.shoulderSpecularSize.height)
-                .blur(radius: isDark ? 6 : 8)
+                .blur(radius: 8)
                 .rotationEffect(.degrees(profile.shoulderSpecularRotation))
                 .offset(profile.shoulderSpecularOffset)
                 .mask(bubbleShape)
@@ -327,7 +266,7 @@ struct BubbleGlassRimOverlay: View {
                 .fill(
                     LinearGradient(
                         colors: [
-                            Color.white.opacity(isDark ? 0.12 : 0.16),
+                            Color.white.opacity(0.16),
                             Color.clear
                         ],
                         startPoint: .top,
@@ -336,38 +275,85 @@ struct BubbleGlassRimOverlay: View {
                 )
                 .mask {
                     bubbleShape
-                        .stroke(lineWidth: isDark ? 8 : 10)
+                        .stroke(lineWidth: 10)
                 }
         }
         .allowsHitTesting(false)
     }
 }
 
-/// The glass wall between the outer silhouette and the liquid, lit from the top left.
-struct BubbleVesselWall: View {
-    @Environment(\.colorScheme) private var colorScheme
-
-    let phaseMorph: BubblePhaseMorph
+/// The wall follows the same morph as the liquid. Its reflected color follows the mean fill
+/// at the readout cadence, independent of the much faster surface ripples.
+struct BubbleDarkGlass: View {
+    let driver: BubbleLiquidDriver
 
     var body: some View {
-        let isDark = colorScheme == .dark
-
-        ZStack {
-            BubbleWallShape(phaseMorph: phaseMorph)
-                .fill(
-                    LinearGradient(
-                        colors: isDark
-                            ? [Color.white.opacity(0.13), Color.white.opacity(0.03), phaseMorph.tint.opacity(0.10)]
-                            : [Color.white.opacity(0.85), Color.white.opacity(0.25), phaseMorph.shadow.opacity(0.10)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    style: FillStyle(eoFill: true)
-                )
-
-            BubbleInnerShape(phaseMorph: phaseMorph)
-                .stroke(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.07), lineWidth: 0.7)
+        let morph = driver.phaseMorph
+        let profile = BubbleGlassProfile.profile(for: morph)
+        TimelineView(.periodic(from: .now, by: driver.renderState.textRefreshInterval)) { context in
+            Rectangle()
+                .fill(.white)
+                .colorEffect(ShaderLibrary.bubbleGlass(
+                    .float2(profile.center),
+                    .floatArray(profile.radii),
+                    .color(morph.tint),
+                    .float(driver.visuals(at: context.date).fillRatio),
+                    .float(profile.height),
+                    .float(1 - BubbleVessel.innerScale)
+                ))
+                .drawingGroup()
         }
         .allowsHitTesting(false)
+    }
+}
+
+/// All three outlines enclose their center and cross each ray exactly once. A table of
+/// distances in angular order lets the shader locate both walls with one lookup.
+struct BubbleGlassProfile {
+    let center: CGPoint
+    let height: CGFloat
+    let radii: [Float]
+
+    private static let focus = BubbleGlassProfile(BubblePhaseMorph(.focus))
+    private static let shortBreak = BubbleGlassProfile(BubblePhaseMorph(.shortBreak))
+    private static let longBreak = BubbleGlassProfile(BubblePhaseMorph(.longBreak))
+
+    static func profile(for morph: BubblePhaseMorph) -> Self {
+        if morph == BubblePhaseMorph(.focus) { return focus }
+        if morph == BubblePhaseMorph(.shortBreak) { return shortBreak }
+        if morph == BubblePhaseMorph(.longBreak) { return longBreak }
+        return Self(morph)
+    }
+
+    private init(_ morph: BubblePhaseMorph) {
+        let size = FocusScreenLayout.bubbleDiameter
+        let outline = morph.shape.path(in: CGRect(x: 0, y: 0, width: size, height: size))
+        let bounds = outline.boundingRect
+        center = CGPoint(x: bounds.midX, y: bounds.midY)
+        height = bounds.height
+        let segments = 512
+        var samples = [Float](repeating: 0, count: segments)
+        let points = BubbleVessel.polygon(of: outline, curveSteps: 40)
+
+        // The path runs clockwise in screen coordinates. Unwrap the edge across ±π,
+        // then duplicate the first sample at the end for interpolation across that seam.
+        var previousAngle = 0.0
+        var previousRadius = 0.0
+        for (index, point) in points.enumerated() {
+            let x = point.x - center.x
+            let y = point.y - center.y
+            let angle = (atan2(y, x) / .pi + 1) * Double(segments) / 2
+            let radius = hypot(x, y)
+            if index > 0 {
+                let end = angle < previousAngle ? angle + Double(segments) : angle
+                for sample in Int(ceil(previousAngle))..<Int(ceil(end)) {
+                    let t = (Double(sample) - previousAngle) / (end - previousAngle)
+                    samples[sample % segments] = Float(previousRadius + t * (radius - previousRadius))
+                }
+            }
+            previousAngle = angle
+            previousRadius = radius
+        }
+        radii = samples + [samples[0]]
     }
 }
