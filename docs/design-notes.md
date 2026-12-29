@@ -56,8 +56,8 @@ Every number on Productivity should be easy to explain. Only finished sessions c
 | --- | --- |
 | Focus Time | Time recorded in focus blocks |
 | Breaks | Time recorded in short and long breaks |
-| Session Time | Focus Time plus breaks |
-| Blocks | Focus blocks that ran their full length |
+| Sessions | Finished sessions that started in the selected window |
+| Filled dots | Focus blocks that ran their full length in that session |
 | Daily Focus Avg | Focus time divided by the days that had any focus |
 | Streak | Days in a row with focus. It holds through today and ends only after a whole day without focus. |
 
@@ -65,11 +65,15 @@ A session that crosses midnight is split between the two days. Lifetime totals s
 
 The Rhythm chart covers the last 7 days, 30 days or 12 months. Month is 30 daily bars. Weeks don't divide 30 days evenly, and a short last group could look like a drop in activity. Week and Year keep faint empty columns behind the bars so missing days keep their place. Month leaves them out, because thirty of them read as stripes. Tapping a bar shows that slot's figures and sessions. It's tap-only, so dragging over the chart still scrolls the page.
 
+The Rhythm legend has two columns, one for each color in the chart. They line up with Daily Focus Avg and Streak above. At the default text size, Rhythm ends just above the tab bar when the page opens. The chart keeps its height as the large title collapses, so Sessions scrolls with Rhythm at a constant distance.
+
+Sessions lists the five most recent sessions in the selected window. The heading says “Latest 5 of 7” when seven match and stays plain when all the rows fit. Tapping a bar narrows the list to that day or month. The dots show which rounds finished in each session. A session that runs past midnight keeps all its dots on the day it started, even though the chart splits its time across days.
+
 This page uses SF Pro with monospaced digits. Didot stays inside the vessel, because here it would add a second voice and crowd the numbers.
 
 | Month | Selected day | Empty history |
 | :---: | :---: | :---: |
-| <img src="screenshots/productivity-month-light.png" alt="Thirty daily stacked bars in the rolling Month window" width="230"> | <img src="screenshots/productivity-selected-light.png" alt="Wednesday 18 November selected, with one matching session and other bars dimmed" width="230"> | <img src="screenshots/productivity-empty-light.png" alt="Light empty-history page with zero totals and no generated bars" width="230"> |
+| <img src="screenshots/productivity-month-light.png" alt="Thirty daily stacked bars in the rolling Month window" width="230"> | <img src="screenshots/productivity-selected-light.png" alt="Tuesday 29 December selected, with one matching session and other bars dimmed" width="230"> | <img src="screenshots/productivity-empty-light.png" alt="Light empty-history page with zero totals and no generated bars" width="230"> |
 
 ## Reminders
 

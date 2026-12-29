@@ -7,8 +7,9 @@ I took the 21 app screenshots on an iPhone 18 Pro simulator running iOS 27.2. I 
 | Detail | Value |
 | --- | --- |
 | Original app captures | `b2b141e1472d`, 18 November 2026 |
+| Productivity refresh | 29 December 2026, using an isolated simulator build |
 | Build | Debug, `VibePomodoro` iOS scheme |
-| Toolchain | Xcode 27.3 (27C47) for the four updated dark vessels, Xcode 27.2 (27B52) for the original captures |
+| Toolchain | Xcode 27.3 (27C47) for Productivity and the four updated dark vessels, Xcode 27.2 (27B52) for the original captures |
 | Device | iPhone 18 Pro |
 | Runtime | iOS 27.2 |
 | Image size | 1206 × 2622 pixels, portrait |
@@ -46,17 +47,17 @@ The populated previews use the `long-extreme` UI-testing fixture, which generate
 
 | Populated · Light | Populated · Dark | Rhythm and sessions · Light |
 | :---: | :---: | :---: |
-| <img src="productivity-light.png" alt="Light all-time summary and Week chart with generated history" width="230"> | <img src="productivity-dark.png" alt="Dark all-time summary and Week chart with generated history" width="230"> | <img src="productivity-detail-light.png" alt="Light Productivity page scrolled to the Week chart and recent-session rows" width="230"> |
+| <img src="productivity-light.png" alt="Light all-time summary and Week chart with generated history" width="230"> | <img src="productivity-dark.png" alt="Dark all-time summary and Week chart with generated history" width="230"> | <img src="productivity-detail-light.png" alt="Week chart with focus and break times above a list of five of the seven sessions" width="230"> |
 
-The overview images start at the top of the page. The detail image is scrolled down to Rhythm and Sessions.
+The overview images start at the top of the page. In the detail image, “Latest 5 of 7” explains why only five of the week's seven sessions are visible.
 
 ### Ranges and selection
 
 | Month | Year | Selected day |
 | :---: | :---: | :---: |
-| <img src="productivity-month-light.png" alt="Thirty daily stacked bars in the rolling Month window" width="230"> | <img src="productivity-year-light.png" alt="Twelve monthly stacked bars in the rolling Year window" width="230"> | <img src="productivity-selected-light.png" alt="Wednesday 18 November selected, with one matching session and other bars dimmed" width="230"> |
+| <img src="productivity-month-light.png" alt="Thirty daily stacked bars in the rolling Month window" width="230"> | <img src="productivity-year-light.png" alt="Twelve monthly stacked bars in the rolling Year window" width="230"> | <img src="productivity-selected-light.png" alt="Tuesday 29 December selected, showing one session and one completed block" width="230"> |
 
-These three keep the detail view's scroll position. The selected day is 18 November in Week, with its one session listed below the chart.
+The Month and Year views show the five latest sessions in each window. Selecting 29 December in Week leaves a single row, so the “Latest” label disappears.
 
 ### Empty history
 
@@ -64,7 +65,7 @@ These three keep the detail view's scroll position. The selected day is 18 Novem
 | :---: | :---: |
 | <img src="productivity-empty-light.png" alt="Light empty-history page with zero totals and no generated bars" width="230"> | <img src="productivity-empty-dark.png" alt="Dark empty-history page with zero totals and no Sessions card" width="230"> |
 
-These launches reset the preview suite and load no history, so every total is zero and Daily Focus Avg shows a dash.
+These launches reset the preview suite and load no history, so every total is zero and Daily Focus Avg shows a dash. A single line between the cards reads “No finished sessions yet.”
 
 ## Settings
 
@@ -132,7 +133,7 @@ xcrun simctl io "$DEVICE_ID" screenshot docs/screenshots/focus-light.png
 | `productivity` | `VIBE_PRODUCTIVITY_FIXTURE=long-extreme`, with `--open-productivity`. |
 | `productivity-empty` | No fixture, with `--open-productivity`. |
 | `productivity-detail-light` | Launch populated Week in light mode and scroll to Rhythm and Sessions. |
-| `productivity-selected-light` | In that detail view, tap the last day, 18 November in this capture. |
+| `productivity-selected-light` | In that detail view, tap the last day, 29 December in this capture. |
 | `productivity-month-light` | Open Time Range and choose Month, retaining the detail scroll position. |
 | `productivity-year-light` | Open Time Range and choose Year, retaining the detail scroll position. |
 | `settings` | No session or history fixture, with `--open-settings`. |

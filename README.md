@@ -1,6 +1,6 @@
 # Pomori
 
-Pomori is an iOS Pomodoro timer I'm building in SwiftUI. The timer is a glass vessel that fills up as time passes. A Live Activity puts the same vessel and countdown on the Lock Screen and in the Dynamic Island. Version 1.1.0 is out as an IPA for [sideloading](#install).
+Pomori is an iOS Pomodoro timer I'm building in SwiftUI. The timer is a glass vessel that fills up as time passes. A Live Activity puts the same vessel and countdown on the Lock Screen and in the Dynamic Island. Version 1.2.0 is out as an IPA for [sideloading](#install).
 
 AI agents wrote the code. I do the UI design and the review, and many of the ideas are mine. I read up on SwiftUI along the way. The [design notes](docs/design-notes.md) explain the decisions behind it.
 
@@ -8,8 +8,8 @@ AI agents wrote the code. I do the UI design and the review, and many of the ide
 
 | Focus | Productivity | Settings |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/focus-light.png" alt="Light Focus page with a paused 12:30 countdown in an amber glass vessel" width="250"> | <img src="docs/screenshots/productivity-light.png" alt="Light Productivity page with all-time focus totals and a stacked Rhythm chart" width="250"> | <img src="docs/screenshots/settings-light.png" alt="Light Settings page with session rhythm and alert preferences" width="250"> |
-| <img src="docs/screenshots/focus-dark.png" alt="Dark Focus page with a paused 12:30 countdown in pale gold liquid" width="250"> | <img src="docs/screenshots/productivity-dark.png" alt="Dark Productivity page with the same generated history" width="250"> | <img src="docs/screenshots/settings-dark.png" alt="Dark Settings page with the same preferences" width="250"> |
+| <img src="docs/screenshots/focus-light.png" alt="Light Focus page with a paused 12:30 countdown in an amber glass vessel" width="250"> | <img src="docs/screenshots/productivity-light.png" alt="Light Productivity page with aligned all-time metrics and a two-column legend above the Rhythm chart" width="250"> | <img src="docs/screenshots/settings-light.png" alt="Light Settings page with session rhythm and alert preferences" width="250"> |
+| <img src="docs/screenshots/focus-dark.png" alt="Dark Focus page with a paused 12:30 countdown in pale gold liquid" width="250"> | <img src="docs/screenshots/productivity-dark.png" alt="Dark Productivity page with the same focus and break totals for the last seven days" width="250"> | <img src="docs/screenshots/settings-dark.png" alt="Dark Settings page with the same preferences" width="250"> |
 
 | Lock Screen | Dynamic Island |
 | :---: | :---: |
