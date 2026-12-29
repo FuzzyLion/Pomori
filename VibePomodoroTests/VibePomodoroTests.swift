@@ -1140,7 +1140,6 @@ struct VibePomodoroTests {
         // A measured average under half a minute still rounds to 0m; only "no days" gets the dash.
         #expect(ProductivityValueFormatting.summaryAverageFocusText(20.0 / 3_600) == "0m")
         #expect(ProductivityValueFormatting.summaryStreakText(0) == "0d")
-        #expect(ProductivityValueFormatting.summaryMetaText(sessionTime: 0, completedSessionCount: 0, completedFocusCount: 0) == "No finished sessions yet")
     }
 
     @Test func productivityMonthDisplayBucketsKeepOneSlotPerDay() async throws {
@@ -1288,21 +1287,6 @@ struct VibePomodoroTests {
         #expect(ProductivityValueFormatting.lifetimeDurationAccessibilityValue(3_600 + 60) == "1 hour 1 minute")
         #expect(ProductivityValueFormatting.summaryAverageFocusText(12.5) == "12h 30m")
         #expect(ProductivityValueFormatting.summaryStreakText(-8) == "0d")
-        #expect(
-            ProductivityValueFormatting.summaryMetaText(sessionTime: 2_423 * 3_600, completedSessionCount: 24_000, completedFocusCount: 123_456)
-                == "2423h across 24000 sessions • 123456 focus blocks"
-        )
-    }
-
-    @Test func productivitySummaryFooterCarriesSessionTime() async throws {
-        #expect(
-            ProductivityValueFormatting.summaryMetaText(sessionTime: 100 * 60, completedSessionCount: 1, completedFocusCount: 1)
-                == "1h 40m across 1 session • 1 focus block"
-        )
-        #expect(
-            ProductivityValueFormatting.summaryMetaAccessibilityText(sessionTime: 456 * 3_600, completedSessionCount: 231, completedFocusCount: 841)
-                == "456 hours across 231 sessions, 841 focus blocks"
-        )
     }
 
     @Test func productivityTimeAxisUsesRoundSteps() async throws {
@@ -1408,8 +1392,25 @@ struct VibePomodoroTests {
 
         #expect(latest.sessions.map(\.startDate) == (3..<8).reversed().map { base.addingTimeInterval(Double($0) * 3_600) })
         #expect(latest.hiddenCount == 3)
+        #expect(latest.limitCaption == "Latest 5 of 8")
         #expect(twoHours.sessions.map(\.startDate) == [base.addingTimeInterval(3 * 3_600), base.addingTimeInterval(2 * 3_600)])
         #expect(twoHours.hiddenCount == 0)
+        #expect(twoHours.limitCaption == nil)
+    }
+
+    @Test func productivityLimitCaptionOnlyAppearsWhenRowsAreHidden() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let sessions = (0..<6).map { makeStartedSession(at: start.addingTimeInterval(Double($0) * 3_600)) }
+        func caption(hours: Int) -> String? {
+            ProductivitySessionList.rows(
+                from: sessions,
+                startingFrom: start,
+                before: start.addingTimeInterval(Double(hours) * 3_600)
+            ).limitCaption
+        }
+        #expect(caption(hours: 0) == nil)
+        #expect(caption(hours: 5) == nil)
+        #expect(caption(hours: 6) == "Latest 5 of 6")
     }
 
     @Test func completedSessionKnowsWhichRoundsRanTheirFullLength() async throws {

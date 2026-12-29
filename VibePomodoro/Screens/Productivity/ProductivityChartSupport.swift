@@ -99,27 +99,6 @@ enum ProductivityValueFormatting {
         dayUnitText(max(0, streakLength))
     }
 
-    /// The summary's footer, which carries Session Time now that Focus Time leads the card.
-    static func summaryMetaText(sessionTime: TimeInterval, completedSessionCount: Int, completedFocusCount: Int) -> String {
-        guard completedSessionCount > 0 else {
-            return "No finished sessions yet"
-        }
-
-        return "\(lifetimeDurationText(sessionTime)) across \(sessionCountText(completedSessionCount)) • \(focusBlockCountText(completedFocusCount))"
-    }
-
-    static func summaryMetaAccessibilityText(sessionTime: TimeInterval, completedSessionCount: Int, completedFocusCount: Int) -> String {
-        guard completedSessionCount > 0 else {
-            return "No finished sessions yet"
-        }
-
-        return "\(lifetimeDurationAccessibilityValue(sessionTime)) across \(sessionCountText(completedSessionCount)), \(focusBlockCountText(completedFocusCount))"
-    }
-
-    static func sessionCountText(_ count: Int) -> String {
-        count == 1 ? "1 session" : "\(count) sessions"
-    }
-
     static func focusBlockCountText(_ count: Int) -> String {
         count == 1 ? "1 focus block" : "\(count) focus blocks"
     }
@@ -483,6 +462,11 @@ enum ProductivitySessionList {
         let sessions: [CompletedSession]
         /// Sessions in the interval beyond the row limit.
         let hiddenCount: Int
+
+        var limitCaption: String? {
+            guard hiddenCount > 0 else { return nil }
+            return "Latest \(sessions.count) of \(sessions.count + hiddenCount)"
+        }
     }
 
     /// The latest sessions that started in `[start, end)`, newest first.
@@ -496,7 +480,8 @@ enum ProductivitySessionList {
             .filter { $0.startDate >= start && $0.startDate < end }
             .sorted { $0.startDate > $1.startDate }
 
-        return Rows(sessions: Array(matching.prefix(limit)), hiddenCount: max(0, matching.count - limit))
+        let visible = Array(matching.prefix(limit))
+        return Rows(sessions: visible, hiddenCount: matching.count - visible.count)
     }
 }
 

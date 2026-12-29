@@ -11,8 +11,10 @@ struct ProductivityRhythmCard: View {
     /// Shared with the sessions card, which lists the tapped slot's sessions.
     @Binding var selectedSlot: Int?
 
-    private let contentInset = ProductivityLayout.TrendCard.contentInset
+    private let contentInset = ProductivityLayout.cardInset
     private let cornerRadius = ProductivityLayout.TrendCard.cornerRadius
+
+    @ScaledMetric(relativeTo: .caption2) private var labelHeight = ProductivityLayout.TrendCard.chartBottomPadding
 
     private var selectedBucket: ProductivityDisplayBucket? {
         guard let selectedSlot, buckets.indices.contains(selectedSlot) else { return nil }
@@ -22,6 +24,10 @@ struct ProductivityRhythmCard: View {
     var body: some View {
         let isAccessibilitySize = dynamicTypeSize.isAccessibilitySize
         let rangeTotals = ProductivityRhythmTotals(buckets)
+        // Empty tracks can give up space to the explanation above the card.
+        let minimumHeight = rangeTotals.focusTime + rangeTotals.breakTime == 0
+            ? ProductivityLayout.TrendCard.emptyChartHeight
+            : ProductivityLayout.TrendCard.minimumChartHeight
         let selected = selectedBucket
         let selectionText = selected.map { ProductivityChartFormatting.selectionText(for: $0, range: range) }
 
@@ -42,19 +48,41 @@ struct ProductivityRhythmCard: View {
                 headerDetail(selectionText: selectionText, alignment: .leading)
             }
 
-            ProductivityRhythmStats(
-                shown: selected.map { ProductivityRhythmTotals([$0]) } ?? rangeTotals,
-                reference: rangeTotals,
-                isStacked: isAccessibilitySize
+            let shown = selected.map { ProductivityRhythmTotals([$0]) } ?? rangeTotals
+            ProductivityMetricPair(
+                dividerHeight: 17,
+                first: ProductivityLegendItem(
+                    title: "Focus",
+                    dot: ProductivityPhaseColors.focus(colorScheme),
+                    duration: shown.focusTime
+                ),
+                second: ProductivityLegendItem(
+                    title: "Breaks",
+                    dot: ProductivityPhaseColors.breaks(colorScheme),
+                    duration: shown.breakTime
+                )
             )
+            .fixedSize(horizontal: false, vertical: true)
 
-            ProductivityRhythmChart(buckets: buckets, range: range, selectedSlot: $selectedSlot)
-                // Seven day names share the plot's width with the value column, so axis labels stop
-                // growing at xxLarge; a tapped slot's date and figures, above, carry the detail at any size.
-                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            // Let the plot take the remaining space. Keep the labels and their clearance
+            // in points even as the scale of the time axis changes.
+            GeometryReader { area in
+                ProductivityRhythmChart(
+                    buckets: buckets,
+                    range: range,
+                    selectedSlot: $selectedSlot,
+                    plotHeight: max(1, area.size.height - labelHeight)
+                )
+            }
+            .frame(
+                minHeight: minimumHeight + labelHeight,
+                idealHeight: ProductivityLayout.TrendCard.idealChartHeight + labelHeight
+            )
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
         .padding(.horizontal, contentInset)
-        .padding(.vertical, contentInset)
+        .padding(.top, ProductivityLayout.TrendCard.topPadding)
+        .padding(.bottom, contentInset)
         .productivityCardChrome(
             colorScheme: colorScheme,
             style: .trend(contentInset: contentInset, cornerRadius: cornerRadius)
@@ -111,131 +139,54 @@ struct ProductivityRhythmCard: View {
     }
 }
 
-/// Focus, Breaks, and Blocks, for the range or the tapped slot. The dots double as the chart's legend.
-private struct ProductivityRhythmStats: View {
+private struct ProductivityLegendItem: View {
     @Environment(\.colorScheme) private var colorScheme
 
-    let shown: ProductivityRhythmTotals
-    /// The range's totals hold each column's width, so the row doesn't shift while a slot is selected.
-    let reference: ProductivityRhythmTotals
-    let isStacked: Bool
-
-    private struct Stat: Identifiable {
-        let title: String
-        let dot: Color?
-        let value: String
-        let reference: String
-        let role: ProductivityTextRole
-        let accessibilityValue: String
-
-        var id: String { title }
-    }
+    let title: String
+    let dot: Color
+    let duration: TimeInterval
 
     var body: some View {
-        if isStacked {
-            VStack(alignment: .leading, spacing: ProductivityLayout.RhythmStats.stackedSpacing) {
-                ForEach(stats) { stat in
-                    VStack(alignment: .leading, spacing: ProductivityLayout.RhythmStats.labelSpacing) {
-                        label(stat)
-                        value(stat)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(stat.title)
-                    .accessibilityValue(stat.accessibilityValue)
-                }
-            }
-        } else {
-            Grid(
-                alignment: .leading,
-                horizontalSpacing: ProductivityLayout.RhythmStats.columnSpacing,
-                verticalSpacing: ProductivityLayout.RhythmStats.labelSpacing
-            ) {
-                GridRow {
-                    ForEach(stats) { stat in
-                        label(stat)
-                            .accessibilityHidden(true)
-                    }
-                }
-
-                GridRow(alignment: .lastTextBaseline) {
-                    ForEach(stats) { stat in
-                        value(stat)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(stat.title)
-                            .accessibilityValue(stat.accessibilityValue)
-                    }
-                }
-            }
-        }
-    }
-
-    private var stats: [Stat] {
-        [
-            Stat(
-                title: "Focus",
-                dot: ProductivityPhaseColors.focus(colorScheme),
-                value: ProductivityValueFormatting.compactDurationText(shown.focusTime),
-                reference: ProductivityValueFormatting.compactDurationText(reference.focusTime),
-                role: .cardFigure,
-                accessibilityValue: ProductivityValueFormatting.durationAccessibilityText(shown.focusTime)
-            ),
-            Stat(
-                title: "Breaks",
-                dot: ProductivityPhaseColors.breaks(colorScheme),
-                value: ProductivityValueFormatting.compactDurationText(shown.breakTime),
-                reference: ProductivityValueFormatting.compactDurationText(reference.breakTime),
-                role: .statFigure,
-                accessibilityValue: ProductivityValueFormatting.durationAccessibilityText(shown.breakTime)
-            ),
-            Stat(
-                title: "Blocks",
-                dot: nil,
-                value: "\(shown.completedFocusCount)",
-                reference: "\(reference.completedFocusCount)",
-                role: .statFigure,
-                accessibilityValue: ProductivityValueFormatting.focusBlockCountText(shown.completedFocusCount)
-            )
-        ]
-    }
-
-    private func label(_ stat: Stat) -> some View {
-        HStack(spacing: ProductivityLayout.RhythmStats.dotSpacing) {
-            if let dot = stat.dot {
-                Circle()
-                    .fill(dot)
-                    .frame(width: ProductivityLayout.RhythmStats.dotSize, height: ProductivityLayout.RhythmStats.dotSize)
-            }
-
-            Text(stat.title)
-                .productivityFont(.metricLabel)
+        let label = HStack(spacing: ProductivityLayout.RhythmStats.dotSpacing) {
+            Circle()
+                .fill(dot)
+                .frame(width: ProductivityLayout.RhythmStats.dotSize, height: ProductivityLayout.RhythmStats.dotSize)
+            Text(title)
+                .productivityFont(.legendLabel)
                 .foregroundStyle(ProductivityTextColors.secondary(colorScheme))
         }
-    }
+        let value = Text(ProductivityValueFormatting.compactDurationText(duration))
+            .productivityFont(.legendValue)
+            .foregroundStyle(ProductivityTextColors.primary(colorScheme))
+            .monospacedDigit()
 
-    private func value(_ stat: Stat) -> some View {
-        ZStack(alignment: .leading) {
-            Text(stat.reference)
-                .hidden()
-            Text(stat.value)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: ProductivityLayout.RhythmStats.labelSpacing) {
+                label
+                value
+            }
+            .fixedSize()
+
+            VStack(alignment: .leading, spacing: ProductivityLayout.RhythmStats.labelSpacing) {
+                label
+                value
+            }
         }
-        .productivityFont(stat.role)
-        .foregroundStyle(ProductivityTextColors.primary(colorScheme))
-        .monospacedDigit()
-        .lineLimit(1)
-        .minimumScaleFactor(ProductivityLayout.RhythmStats.valueMinimumScaleFactor)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(ProductivityValueFormatting.durationAccessibilityText(duration))
     }
 }
 
 private struct ProductivityRhythmChart: View {
     @Environment(\.colorScheme) private var colorScheme
-    /// Room beneath the plot for the day labels, growing with them.
-    @ScaledMetric(relativeTo: .caption2) private var labelRowHeight = ProductivityLayout.TrendCard.chartBottomPadding
     /// Room the "avg" marker keeps clear on the value axis, growing with the axis labels.
     @ScaledMetric(relativeTo: .caption2) private var averageLabelClearance = ProductivityLayout.RhythmChart.averageLabelClearance
 
     let buckets: [ProductivityDisplayBucket]
     let range: ProductivityRange
     @Binding var selectedSlot: Int?
+    let plotHeight: CGFloat
 
     var body: some View {
         let axisStyle = ProductivityChartFormatting.timeAxisStyle(
@@ -245,7 +196,7 @@ private struct ProductivityRhythmChart: View {
         let averageFocus = ProductivityRhythmTotals.averageFocus(over: buckets)
         // The liquid's surface line, two points of column height in data units.
         let surfaceHeight = axisStyle.upperBound * ProductivityLayout.RhythmChart.surfaceLineHeight
-            / ProductivityLayout.TrendCard.chartHeight
+            / plotHeight
 
         Chart {
             ForEach(buckets) { bucket in
@@ -322,8 +273,7 @@ private struct ProductivityRhythmChart: View {
                     .accessibilityValue(ProductivityValueFormatting.durationAccessibilityText(averageFocus))
             }
         }
-        .frame(height: ProductivityLayout.TrendCard.chartHeight)
-        .padding(.bottom, labelRowHeight)
+        .frame(height: plotHeight)
         .chartLegend(.hidden)
         .chartYScale(domain: 0...axisStyle.upperBound)
         .chartXScale(domain: slotDomain)
@@ -381,7 +331,7 @@ private struct ProductivityRhythmChart: View {
     /// The plot fills the chart's height, so points convert to axis units by that height.
     private func isNearAverage(_ value: Double, averageFocus: Double, upperBound: Double) -> Bool {
         guard averageFocus > 0 else { return false }
-        let clearance = upperBound * Double(averageLabelClearance / ProductivityLayout.TrendCard.chartHeight)
+        let clearance = upperBound * Double(averageLabelClearance / plotHeight)
         return abs(value - averageFocus) <= clearance
     }
 

@@ -9,7 +9,7 @@ struct ProductivitySessionsCard: View {
     let range: ProductivityRange
     let selectedSlot: Int?
 
-    private let contentInset = ProductivityLayout.TrendCard.contentInset
+    private let contentInset = ProductivityLayout.cardInset
     private let cornerRadius = ProductivityLayout.TrendCard.cornerRadius
 
     private var selectedBucket: ProductivityDisplayBucket? {
@@ -22,9 +22,30 @@ struct ProductivitySessionsCard: View {
         let rows = listedRows(for: selected)
 
         VStack(alignment: .leading, spacing: ProductivityLayout.Sessions.stackSpacing) {
-            Text("Sessions")
+            let title = Text("Sessions")
                 .productivityFont(.cardTitle)
                 .foregroundStyle(ProductivityTextColors.primary(colorScheme))
+
+            if let caption = rows.limitCaption {
+                let detail = Text(caption)
+                    .productivityFont(.caption)
+                    .foregroundStyle(ProductivityTextColors.secondary(colorScheme))
+                    .monospacedDigit()
+
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: ProductivityLayout.TrendCard.headerSpacing) {
+                        title.fixedSize()
+                        Spacer(minLength: 0)
+                        detail.fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        title
+                        detail
+                    }
+                }
+            } else {
+                title
+            }
 
             if rows.sessions.isEmpty {
                 Text(emptyText(for: selected))
@@ -42,13 +63,6 @@ struct ProductivitySessionsCard: View {
                         ProductivitySessionRow(session: session)
                             .padding(.vertical, ProductivityLayout.Sessions.rowVerticalPadding)
                     }
-                }
-
-                // A month of sessions doesn't fit; the latest five stand for it.
-                if selected != nil, rows.hiddenCount > 0 {
-                    Text("\(rows.hiddenCount) more")
-                        .productivityFont(.caption)
-                        .foregroundStyle(ProductivityTextColors.secondary(colorScheme))
                 }
             }
         }

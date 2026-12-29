@@ -5,7 +5,7 @@ struct ProductivitySummaryStrip: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let snapshot: ProductivityMetricsSnapshot
-    private let contentInset = ProductivityLayout.SummaryCard.contentInset
+    private let contentInset = ProductivityLayout.cardInset
     private let cornerRadius = ProductivityLayout.SummaryCard.cornerRadius
 
     var body: some View {
@@ -25,21 +25,8 @@ struct ProductivitySummaryStrip: View {
             ProductivitySecondaryMetricsRow(
                 snapshot: snapshot,
                 colorScheme: colorScheme,
-                dynamicTypeSize: dynamicTypeSize,
                 focusLabelColor: focusTitleColor
             )
-
-            Text(metaSummaryText)
-                .productivityFont(.footnote)
-                .foregroundStyle(metaTextColor)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityLabel(
-                    ProductivityValueFormatting.summaryMetaAccessibilityText(
-                        sessionTime: snapshot.totalSessionTime,
-                        completedSessionCount: snapshot.completedSessionCount,
-                        completedFocusCount: snapshot.completedFocusCount
-                    )
-                )
         }
         .padding(.horizontal, contentInset)
         .padding(.vertical, ProductivityLayout.SummaryCard.verticalPadding)
@@ -57,24 +44,12 @@ struct ProductivitySummaryStrip: View {
             .frame(height: 1)
     }
 
-    private var metaSummaryText: String {
-        ProductivityValueFormatting.summaryMetaText(
-            sessionTime: snapshot.totalSessionTime,
-            completedSessionCount: snapshot.completedSessionCount,
-            completedFocusCount: snapshot.completedFocusCount
-        )
-    }
-
     private var headerTextColor: ContrastAdaptiveColor {
         ProductivityTextColors.secondary(colorScheme)
     }
 
     private var primaryValueColor: ContrastAdaptiveColor {
         ProductivityTextColors.leadFigure(colorScheme)
-    }
-
-    private var metaTextColor: ContrastAdaptiveColor {
-        ProductivityTextColors.secondary(colorScheme)
     }
 
     private var dividerColor: Color {
@@ -179,100 +154,27 @@ private struct ProductivityPrimarySummaryMetric: View {
 private struct ProductivitySecondaryMetricsRow: View {
     let snapshot: ProductivityMetricsSnapshot
     let colorScheme: ColorScheme
-    let dynamicTypeSize: DynamicTypeSize
     let focusLabelColor: ContrastAdaptiveColor
 
     var body: some View {
-        Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                accessibilityLayout
-            } else {
-                standardLayout
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var metrics: [ProductivitySecondaryMetricDescriptor] {
-        [
-            ProductivitySecondaryMetricDescriptor(
+        ProductivityMetricPair(
+            dividerHeight: ProductivityLayout.SecondaryMetrics.verticalDividerHeight,
+            first: ProductivitySecondarySummaryItem(
                 title: "Daily Focus Avg",
                 value: ProductivityValueFormatting.summaryAverageFocusText(snapshot.averageFocusHoursPerDay),
                 accessibilityValue: ProductivityValueFormatting.summaryAverageFocusActiveDayAccessibilityValue(snapshot.averageFocusHoursPerDay),
-                titleColor: focusLabelColor
+                titleColor: focusLabelColor,
+                colorScheme: colorScheme
             ),
-            ProductivitySecondaryMetricDescriptor(
+            second: ProductivitySecondarySummaryItem(
                 title: "Streak",
                 value: ProductivityValueFormatting.summaryStreakText(snapshot.streakLength),
                 accessibilityValue: ProductivityValueFormatting.summaryStreakAccessibilityValue(snapshot.streakLength),
-                titleColor: ProductivityTextColors.secondary(colorScheme)
+                titleColor: ProductivityTextColors.secondary(colorScheme),
+                colorScheme: colorScheme
             )
-        ]
-    }
-
-    private var accessibilityLayout: some View {
-        VStack(alignment: .leading, spacing: ProductivityLayout.SecondaryMetrics.accessibilitySpacing) {
-            ForEach(Array(metrics.enumerated()), id: \.element.id) { index, metric in
-                secondaryMetric(metric)
-
-                if index < metrics.count - 1 {
-                    horizontalDivider
-                }
-            }
-        }
-    }
-
-    private var standardLayout: some View {
-        HStack(alignment: .top, spacing: ProductivityLayout.SecondaryMetrics.standardSpacing) {
-            ForEach(Array(metrics.enumerated()), id: \.element.id) { index, metric in
-                secondaryMetric(metric)
-
-                if index < metrics.count - 1 {
-                    verticalDivider
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func secondaryMetric(_ metric: ProductivitySecondaryMetricDescriptor) -> some View {
-        ProductivitySecondarySummaryItem(
-            title: metric.title,
-            value: metric.value,
-            accessibilityValue: metric.accessibilityValue,
-            titleColor: metric.titleColor,
-            colorScheme: colorScheme
         )
     }
-
-    private var verticalDivider: some View {
-        Rectangle()
-            .fill(dividerColor)
-            .frame(width: 1, height: ProductivityLayout.SecondaryMetrics.verticalDividerHeight)
-            .frame(maxHeight: .infinity, alignment: .center)
-    }
-
-    private var horizontalDivider: some View {
-        Rectangle()
-            .fill(dividerColor)
-            .frame(height: 1)
-    }
-
-    private var dividerColor: Color {
-        colorScheme == .dark
-            ? Color.white.opacity(ProductivityLayout.SecondaryMetrics.dividerDarkOpacity)
-            : Color.black.opacity(ProductivityLayout.SecondaryMetrics.dividerLightOpacity)
-    }
-
-}
-
-private struct ProductivitySecondaryMetricDescriptor: Identifiable {
-    let title: String
-    let value: String
-    let accessibilityValue: String
-    let titleColor: ContrastAdaptiveColor
-
-    var id: String { title }
 }
 
 private struct ProductivitySecondarySummaryItem: View {
@@ -314,16 +216,12 @@ struct ProductivityEmptyStateNote: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        Text("Sessions appear here once they end, including ones you finish early. A session in progress isn't counted until then.")
+        Text("No finished sessions yet.")
             .productivityFont(.caption)
-            .foregroundStyle(textColor)
+            .foregroundStyle(ProductivityTextColors.secondary(colorScheme))
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, ProductivityLayout.EmptyState.horizontalPadding)
             .padding(.top, ProductivityLayout.EmptyState.topPadding)
             .padding(.bottom, ProductivityLayout.EmptyState.bottomPadding)
-    }
-
-    /// Same gray as the range line beneath it, so the two read as one block.
-    private var textColor: ContrastAdaptiveColor {
-        ProductivityTextColors.secondary(colorScheme)
     }
 }

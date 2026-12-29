@@ -103,9 +103,8 @@ final class VibePomodoroUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.navigationBars["Productivity"].waitForExistence(timeout: 8), app.debugDescription)
-        XCTAssertTrue(app.staticTexts["No finished sessions yet"].exists)
+        XCTAssertTrue(app.staticTexts["No finished sessions yet."].exists)
         XCTAssertEqual(app.otherElements["Daily Focus Avg"].value as? String, "No days with focus yet", app.debugDescription)
-        XCTAssertTrue(app.staticTexts["Sessions appear here once they end, including ones you finish early. A session in progress isn't counted until then."].exists)
         XCTAssertTrue(app.staticTexts["Rhythm"].exists)
         XCTAssertFalse(app.staticTexts["Sessions"].exists)
         XCTAssertTrue(app.buttons["Time Range"].exists)
@@ -122,8 +121,8 @@ final class VibePomodoroUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Productivity"].waitForExistence(timeout: 8), app.debugDescription)
         XCTAssertTrue(app.staticTexts["Rhythm"].exists)
         XCTAssertTrue(app.staticTexts["Sessions"].exists)
-        XCTAssertFalse(app.staticTexts["No finished sessions yet"].exists)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' across ' AND label CONTAINS 'focus blocks'")).firstMatch.exists, app.debugDescription)
+        XCTAssertFalse(app.staticTexts["No finished sessions yet."].exists)
+        XCTAssertTrue(app.staticTexts["Latest 5 of 7"].exists, app.debugDescription)
         XCTAssertTrue(rangeCaption(in: app, startingWith: "Last 7 days").exists, app.debugDescription)
 
         app.buttons["Time Range"].tap()
@@ -149,6 +148,29 @@ final class VibePomodoroUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Productivity"].waitForExistence(timeout: 8), app.debugDescription)
 
         try assertTappingTodaysBarShowsTodaysSessions(app)
+    }
+
+    @MainActor
+    func testProductivityScrollKeepsRhythmAndSessionsTogether() {
+        let app = makeCleanApp(
+            arguments: ["--open-productivity", "--appearance-dark"],
+            environment: ["VIBE_PRODUCTIVITY_FIXTURE": "long-extreme"]
+        )
+        app.launch()
+        let rhythm = app.staticTexts["Rhythm"]
+        let sessions = app.staticTexts["Sessions"]
+        XCTAssertTrue(sessions.waitForExistence(timeout: 8), app.debugDescription)
+        let initialRhythm = rhythm.frame.minY
+        let initialSessions = sessions.frame.minY
+
+        // Move slowly enough to collapse the navigation title without flinging the chart away.
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+        let end = start.withOffset(CGVector(dx: 0, dy: -140))
+        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        let travel = initialRhythm - rhythm.frame.minY
+        XCTAssertGreaterThan(travel, 40)
+        XCTAssertEqual(initialSessions - sessions.frame.minY, travel, accuracy: 1)
+        XCTAssertTrue(sessions.isHittable)
     }
 
     @MainActor
@@ -203,11 +225,13 @@ final class VibePomodoroUITests: XCTestCase {
         todaysBar.tap()
         XCTAssertTrue(app.staticTexts[shownDay].waitForExistence(timeout: 2), app.debugDescription)
         XCTAssertEqual(sessionRows.count, 1, app.debugDescription)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Latest '")).firstMatch.exists, app.debugDescription)
 
         todaysBar.tap()
         let cleared = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts[shownDay])
         wait(for: [cleared], timeout: 2)
         XCTAssertEqual(sessionRows.count, 5, app.debugDescription)
+        XCTAssertTrue(app.staticTexts["Latest 5 of 7"].exists, app.debugDescription)
     }
 
     private func rangeCaption(in app: XCUIApplication, startingWith title: String) -> XCUIElement {
