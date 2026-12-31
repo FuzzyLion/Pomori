@@ -24,10 +24,14 @@ struct FocusPageContent: View {
                         }
                 )
 
-            BubbleTimerView(renderState: renderState.bubble)
+            BubbleTimerView(renderState: renderState.bubble, hapticsEnabled: store.settings.hapticsEnabled)
                 .frame(
                     width: FocusScreenLayout.bubbleDiameter,
                     height: FocusScreenLayout.bubbleDiameter
+                )
+                .simultaneousGesture(
+                    TapGesture().onEnded { onBackgroundTap(bubbleCenter) },
+                    isEnabled: isChromeHidden
                 )
                 .position(bubbleCenter)
 

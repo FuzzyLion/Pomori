@@ -114,8 +114,34 @@ enum BubbleLiquidShader {
     /// How far from a pixel the shader samples the digits when it refracts them.
     static let maxSampleOffset = CGSize(width: 16, height: 8)
 
-    /// Rows and columns across the inside of the glass, about 2.5 pt apart.
-    private static let crossSectionCount = 96
+    // A drag shears the already shaded vessel. Only a phase change needs new
+    // cross sections, and intermediate morphs must use their exact outlines.
+    private struct Profile {
+        let bounds: CGRect
+        let innerOutline: [CGPoint]
+        let sections: BubbleVessel.CrossSections
+
+        static let focus = Self(BubblePhaseMorph(.focus))
+        static let shortBreak = Self(BubblePhaseMorph(.shortBreak))
+        static let longBreak = Self(BubblePhaseMorph(.longBreak))
+
+        static func profile(for morph: BubblePhaseMorph) -> Self {
+            if morph == BubblePhaseMorph(.focus) { return focus }
+            if morph == BubblePhaseMorph(.shortBreak) { return shortBreak }
+            if morph == BubblePhaseMorph(.longBreak) { return longBreak }
+            return Self(morph)
+        }
+
+        private init(_ morph: BubblePhaseMorph) {
+            let size = FocusScreenLayout.bubbleDiameter
+            let rect = CGRect(x: 0, y: 0, width: size, height: size)
+            let outline = morph.shape.path(in: rect)
+            bounds = outline.boundingRect
+            innerOutline = BubbleVessel.polygon(of: BubbleVessel.innerPath(of: outline, in: rect), curveSteps: 16)
+            sections = BubbleVessel.crossSections(of: innerOutline, count: 96)
+        }
+    }
+
     /// The glass behind the liquid, measured from the rendered bubble. The glass is not part of the
     /// shaded layer, so the shader uses these to tint it.
     private static let darkBackdrop = Color(red: 0.150, green: 0.155, blue: 0.168)
@@ -131,25 +157,22 @@ enum BubbleLiquidShader {
     static func shader(
         phaseMorph: BubblePhaseMorph,
         frame: BubbleLiquidFrame,
+        touch: BubbleTouchMotion.Frame,
         renderingPolicy: BubbleRenderingPolicy,
         isDark: Bool
     ) -> Shader {
         let size = FocusScreenLayout.bubbleDiameter
-        let rect = CGRect(x: 0, y: 0, width: size, height: size)
-        let outline = phaseMorph.shape.path(in: rect)
-        let innerOutline = BubbleVessel.polygon(
-            of: BubbleVessel.innerPath(of: outline, in: rect),
-            curveSteps: 16
-        )
-        // The liquid rises from the bottom of the vessel to its top, wherever it stands in the frame.
-        let vessel = outline.boundingRect
+        let profile = Profile.profile(for: phaseMorph)
+        let vessel = profile.bounds
+        let slope = touch.surfaceSlope(at: frame.fillRatio)
+        let bend = touch.bend * touch.surfaceWeight(at: frame.fillRatio)
         let surface = BubbleVessel.surface(
             in: vessel,
-            innerOutline: innerOutline,
+            innerOutline: profile.innerOutline,
             fillRatio: frame.fillRatio,
-            reach: frame.amplitude
+            reach: frame.amplitude + (abs(slope) + 0.4 * abs(bend)) * vessel.width / 2
         )
-        let sections = BubbleVessel.crossSections(of: innerOutline, count: crossSectionCount)
+        let sections = profile.sections
         let glow = isDark ? phaseMorph.tint.mix(with: .white, by: 0.45) : Color.white
         // The paler break colors absorb little light, so they need a denser liquid than amber to
         // read as color rather than gray.
@@ -159,7 +182,7 @@ enum BubbleLiquidShader {
             .float2(Float(size), Float(size)),
             .float4(
                 Float(BubbleWave.waterlineY(fillRatio: frame.fillRatio, in: vessel)),
-                Float(surface?.centerX ?? rect.midX),
+                Float(surface?.centerX ?? size / 2),
                 Float(surface?.radius ?? 0),
                 Float(surface?.depth ?? 0)
             ),
@@ -179,7 +202,7 @@ enum BubbleLiquidShader {
                 Float(frame.fillRatio),
                 renderingPolicy.rendersCaustic ? 1 : 0
             ),
-            .float(Float(frame.boundaryCue)),
+            .float3(Float(frame.boundaryCue), Float(slope), Float(bend)),
             .float4(
                 Float(sections.bounds.minY),
                 Float(sections.bounds.maxY),
@@ -198,6 +221,7 @@ struct BubbleGroundLayer: View {
     @Environment(\.colorScheme) private var colorScheme
 
     let driver: BubbleLiquidDriver
+    let touch: BubbleTouchMotion.Frame
 
     var body: some View {
         let isDark = colorScheme == .dark
@@ -220,6 +244,8 @@ struct BubbleGroundLayer: View {
             if driver.renderingPolicy.rendersCaustic {
                 BubbleLiquidTimeline(driver: driver) { frame in
                     BubbleCaustic(tint: driver.phaseMorph.tint, bounds: bounds, frame: frame, isDark: isDark)
+                        // The deeper side gathers more light. The contact shadow stays planted.
+                        .offset(x: -touch.surfaceSlope(at: frame.fillRatio) * bounds.width * 0.16)
                 }
             }
         }

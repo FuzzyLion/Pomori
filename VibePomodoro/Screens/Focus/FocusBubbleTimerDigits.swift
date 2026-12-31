@@ -4,13 +4,14 @@ import UIKit
 /// The liquid with the countdown inside it. The digits are drawn once, in their solid treatment,
 /// and the liquid shader runs over their layer: above the wave line they stay as drawn, below it
 /// they are seen through the liquid, refracted and tinted. The text changes once a second; the
-/// liquid follows its own 12 Hz schedule. Once a session has ended, the vessel holds the focus
-/// total instead of the countdown.
+/// liquid uses the vessel's animation frames or a 12 Hz schedule at rest. When the session ends,
+/// the focus total replaces the countdown.
 struct BubbleLiquidContent: View {
     @Environment(\.colorScheme) private var colorScheme
 
     let renderState: BubbleRenderState
     let driver: BubbleLiquidDriver
+    let touch: BubbleTouchMotion.Frame
 
     var body: some View {
         // One timeline whether or not the clock ticks, so the readout keeps its identity and the
@@ -48,6 +49,9 @@ struct BubbleLiquidContent: View {
                 // The numerals float in the middle of the vessel, which stands on the bottom of
                 // the frame and is not always as tall as it.
                 .offset(y: vessel.midY - size / 2)
+                // Keep the type upright as the wall leans around it.
+                .frame(width: size, height: size)
+                .transformEffect(touch.shear.inverted())
             }
             .frame(width: size, height: size)
             // One flattened layer: without it the effect runs on each child view separately.
@@ -56,6 +60,7 @@ struct BubbleLiquidContent: View {
                 BubbleLiquidShader.shader(
                     phaseMorph: driver.phaseMorph,
                     frame: frame,
+                    touch: touch,
                     renderingPolicy: driver.renderingPolicy,
                     isDark: isDark
                 ),

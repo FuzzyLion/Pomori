@@ -748,6 +748,106 @@ struct VibePomodoroTests {
         #expect(store.settings.focusMinutes == 15)
     }
 
+    @Test func glassDragOnlyPulsesOnceBeforeAnOptionalFlick() {
+        let start = Date(timeIntervalSince1970: 100)
+        var drag = BubbleDrag()
+        drag.update(translation: CGSize(width: 20, height: 0), at: start)
+        drag.update(translation: CGSize(width: 70, height: 100), at: start)
+        #expect(drag.thresholdTime == nil)
+        #expect(drag.releaseIntensity(velocity: 800, at: start + 1) == nil)
+
+        drag.update(translation: CGSize(width: -65, height: 0), at: start)
+        #expect(drag.thresholdTime == start)
+        #expect(drag.releaseIntensity(velocity: -600, at: start + 0.04) == nil)
+        drag.update(translation: .zero, at: start + 0.2)
+        #expect(drag.releaseIntensity(velocity: 500, at: start + 0.2) == nil)
+        drag.update(translation: CGSize(width: 90, height: 0), at: start + 0.3)
+        #expect(drag.thresholdTime == start)
+        #expect(drag.releaseIntensity(velocity: 320, at: start + 0.6) == nil)
+        drag.update(translation: CGSize(width: 115, height: 0), at: start + 0.65)
+        #expect(drag.releaseIntensity(velocity: 10, at: start + 0.68) == nil)
+        #expect(drag.releaseIntensity(velocity: 320, at: start + 0.68) == 0.16)
+        #expect(drag.releaseIntensity(velocity: -2000, at: start + 0.68) == 0.28)
+    }
+
+    @Test func glassPublishesOnDisplayTicksAndSettlesWhileHeld() {
+        let driver = BubbleTouchDriver()
+        defer { driver.reset() }
+        let now = Date.now
+        #expect(driver.update(translation: CGSize(width: 80, height: 0), at: now))
+        #expect(!driver.update(translation: CGSize(width: 110, height: 0), at: now + 0.01))
+        #expect(driver.frameDate == nil && driver.frame.lean == 0)
+
+        driver.advance(at: now + 0.08)
+        #expect(driver.frameDate == now + 0.08 && driver.frame.lean > 0)
+        driver.advance(at: now + 2)
+        #expect(driver.frameDate == nil && driver.frame.lean > 0 && driver.frame.slope == 0)
+
+        driver.release()
+        driver.advance(at: now + 3)
+        #expect(driver.frameDate == nil && driver.frame.lean == 0)
+        #expect(driver.update(translation: CGSize(width: -90, height: 0), at: now + 4))
+        driver.reset()
+        driver.advance(at: now + 5)
+        #expect(driver.frameDate == nil && driver.frame.lean == 0 && driver.drag.offset == 0)
+    }
+
+    @Test func waterReversesOnBrakingAndIsQuieterDuringASlowPull() {
+        let start = Date(timeIntervalSince1970: 100)
+        func pull(duration: TimeInterval, samples: Int) -> BubbleTouchMotion {
+            var motion = BubbleTouchMotion()
+            for index in 0...samples {
+                let progress = Double(index) / Double(samples)
+                motion.pull(120 * progress, at: start + duration * progress)
+            }
+            return motion
+        }
+
+        let fast = pull(duration: 0.2, samples: 12)
+        let slow = pull(duration: 1.2, samples: 72)
+        let braking = fast.frame(at: start + 0.35)
+        // Moving right raises the left edge first. Braking raises the right edge
+        // while the finger still holds the glass to the right.
+        #expect(fast.frame(at: start + 0.2).slope > 0)
+        #expect(braking.lean > 0 && braking.slope < 0)
+        #expect(abs(slow.frame(at: start + 1.35).slope) < abs(braking.slope) / 4)
+        #expect(abs(slow.frame(at: start + 1.2).slope) < 0.005)
+        let rebound = fast.frame(at: start + 0.62)
+        #expect(rebound.slope > 0 && rebound.slope < abs(braking.slope))
+        #expect(abs(braking.bend) > 0)
+        #expect(fast.frame(at: start + 1.5).bend == 0)
+    }
+
+    @Test func touchingGlassKeepsItsFootStillAndWaterSettlesEvenWhileHeld() {
+        let start = Date(timeIntervalSince1970: 100)
+        var motion = BubbleTouchMotion()
+        motion.pull(100, at: start)
+        let moving = motion.frame(at: start + 0.06)
+        #expect(moving.lean > 0 && moving.slope > 0)
+        #expect(moving.surfaceSlope(at: 0.5) == moving.slope)
+        #expect(moving.surfaceSlope(at: 1.08) == 0)
+        let foot = CGPoint(x: 140, y: FocusScreenLayout.bubbleDiameter)
+        #expect(foot.applying(moving.shear) == foot)
+
+        let held = motion.frame(at: start + 2)
+        #expect(held.lean > 0 && held.lean <= 16)
+        #expect(held.slope == 0)
+        motion.pull(0, at: start + 2)
+        #expect(motion.frame(at: start + 2.06).slope < 0)
+
+        // Catch the vessel before it finishes springing back.
+        let reversal = start + 2.12
+        let before = motion.frame(at: reversal)
+        motion.pull(-150, at: reversal)
+        let after = motion.frame(at: reversal)
+        #expect(abs(after.lean - before.lean) < 0.001)
+        #expect(abs(after.slope - before.slope) < 0.001)
+        #expect(abs(after.bend - before.bend) < 0.001)
+        motion.pull(0, at: start + 2.3)
+        let rest = motion.frame(at: start + 4)
+        #expect(rest.shear.isIdentity && rest.slope == 0)
+    }
+
     @Test func bubbleRenderingPolicyKeepsLowPowerAnimationAtTwelveHertz() async throws {
         let normalPolicy = BubbleRenderingPolicy(
             isAnimating: true,

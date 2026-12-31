@@ -75,6 +75,7 @@ float squared(float x) {
 // surface:   water line y, surface center x, surface half width, perspective depth (0 = no surface)
 // waveState: amplitude, phase, far-edge phase, time for the caustic threads
 // look:      dark (1) or light (0), tint density, fill ratio, caustic strength
+// motion:    boundary cue, signed waterline slope, transient bend
 // bounds:    the inside of the glass: top, bottom, left, right
 // sections:  (left, right) pairs on rows from its top to its bottom, then as many (top, bottom)
 //            pairs on columns from its left to its right
@@ -90,22 +91,27 @@ float squared(float x) {
     half4 glowColor,
     half4 backdropColor,
     float4 look,
-    float cue,
+    float3 motion,
     float4 bounds,
     device const float *sections,
     int sectionCount,
     float moonlight
 ) {
+    float cue = motion.x;
     float2 q = position;
     float4 dry = float4(layer.sample(q));
     bool dark = look.x > 0.5;
     const float aa = 0.45;
 
-    float frontWave = bubble::wave(q.x, size, waveState.x, waveState.y);
-    float farWave = bubble::wave(q.x, size, waveState.x * 0.6, waveState.z);
-    float hasSurface = step(0.5, surface.w);
+    // An odd profile moves equal amounts of water up and down. Its bend vanishes
+    // at both walls, where the surface still meets the glass at the shared tilt.
     float us = (q.x - surface.y) / max(surface.z, 1.0);
-    float span = sqrt(max(0.0, 1.0 - us * us));
+    float spanSquared = max(0.0, 1.0 - us * us);
+    float tilt = (q.x - surface.y) * (motion.y - motion.z * spanSquared);
+    float frontWave = tilt + bubble::wave(q.x, size, waveState.x, waveState.y);
+    float farWave = tilt + bubble::wave(q.x, size, waveState.x * 0.6, waveState.z);
+    float hasSurface = step(0.5, surface.w);
+    float span = sqrt(spanSquared);
     float spread = surface.w * span;
     float splitY = surface.x + frontWave;
     float nearY = splitY + spread;
@@ -133,7 +139,8 @@ float squared(float x) {
         min(bubble::cornerDistance(toLeft, toTop), bubble::cornerDistance(toRight, toTop))
     );
     float depthBelow = max(q.y - nearY, 0.0);
-    float slope = (bubble::wave(q.x + 1.0, size, waveState.x, waveState.y)
+    float localTilt = motion.y + (spanSquared > 0.0 ? motion.z * (2.0 - 3.0 * spanSquared) : 0.0);
+    float slope = localTilt + (bubble::wave(q.x + 1.0, size, waveState.x, waveState.y)
                    - bubble::wave(q.x - 1.0, size, waveState.x, waveState.y)) * 0.5;
 
     // The digits behind the liquid, refracted: magnified a little sideways by the round vessel,

@@ -99,7 +99,7 @@ The Live Activity extension only draws what the store sends. Its countdown is th
 
 Data lives in UserDefaults for now. Settings, the active session, the history and the statistics cache are written separately, so changing a setting never rewrites the history.
 
-The liquid redraws at most 12 times a second, and only while the timer runs on screen. I haven't measured what that costs in heat and battery on a real iPhone yet. Reduce Motion turns the movement off, and Low Power Mode drops the caustic light. The app also adapts to larger text, Increase Contrast and VoiceOver.
+The regular waves run at up to 12 frames a second while the timer runs on screen. Dragging the glass sideways makes it lean and the liquid slosh. The animation settles on its own and leaves the timer alone. I haven't measured heat or battery use on a real iPhone yet. Reduce Motion turns the movement off, and Low Power Mode drops the caustic light. The app also adapts to larger text, Increase Contrast and VoiceOver.
 
 ## License
 

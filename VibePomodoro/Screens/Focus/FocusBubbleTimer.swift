@@ -1,11 +1,15 @@
 import Foundation
 import SwiftUI
+import UIKit
 
 struct BubbleTimerView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let renderState: BubbleRenderState
+    let hapticsEnabled: Bool
 
+    @GestureState private var isDragging = false
+    @State private var touch = BubbleTouchDriver()
     @State private var accumulatedWaveTime: TimeInterval = 0
     @State private var waveAnimationStart: Date?
     @State private var vesselTarget: BubbleRenderState?
@@ -19,12 +23,18 @@ struct BubbleTimerView: View {
         let target = vesselTarget ?? renderState
         let motion = reduceMotion ? nil : transition
 
-        TimelineView(.animation(paused: motion == nil)) { context in
-            let frame = motion?.frame(toward: target, at: context.date)
+        // The display link drives the entire vessel while the glass is moving.
+        // A morph only needs its own timeline when there is no active touch clock.
+        let touchDate = reduceMotion ? nil : touch.frameDate
+        TimelineView(.animation(paused: motion == nil || touchDate != nil)) { context in
+            let date = touchDate ?? context.date
+            let frame = motion?.frame(toward: target, at: date)
             BubbleVesselLayers(
                 renderState: target,
+                touch: reduceMotion ? .init() : touch.frame,
                 phaseMorph: frame?.phase ?? BubblePhaseMorph(target.phase),
                 liquid: frame?.liquid,
+                animationDate: motion == nil ? touchDate : date,
                 waveClock: BubbleWaveClock(
                     accumulatedWaveTime: accumulatedWaveTime,
                     waveAnimationStart: waveAnimationStart,
@@ -34,6 +44,30 @@ struct BubbleTimerView: View {
             )
         }
         .frame(width: sphereSize, height: sphereSize)
+        .contentShape(BubbleGlassShape(phase: target.phase))
+        .gesture(
+            DragGesture(minimumDistance: 6)
+                .updating($isDragging) { _, active, _ in active = true }
+                .onChanged { value in
+                    if touch.update(translation: value.translation, at: value.time) {
+                        playImpact(0.35)
+                    }
+                }
+                .onEnded { value in
+                    if let intensity = touch.drag.releaseIntensity(velocity: value.velocity.width, at: value.time) {
+                        playImpact(intensity)
+                    }
+                },
+            isEnabled: !reduceMotion && target.summary == nil
+        )
+        // SwiftUI can reset GestureState before onEnded reads the release velocity.
+        // Clear the sample on the next view update, including on cancellation.
+        .onChange(of: isDragging) { _, active in
+            if !active { touch.release() }
+        }
+        .onChange(of: reduceMotion) { _, reduced in
+            if reduced { touch.reset() }
+        }
         .task(id: transition?.start) {
             guard let transition else { return }
             let remaining = transition.duration - Date.now.timeIntervalSince(transition.start)
@@ -55,7 +89,13 @@ struct BubbleTimerView: View {
         }
         .onDisappear {
             transition = nil
+            touch.reset()
         }
+    }
+
+    private func playImpact(_ intensity: CGFloat) {
+        guard hapticsEnabled, !reduceMotion, renderState.summary == nil else { return }
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: intensity)
     }
 
     private var renderingPolicy: BubbleRenderingPolicy {
@@ -143,8 +183,10 @@ private struct BubbleVesselLayers: View {
     @Environment(\.colorScheme) private var colorScheme
 
     let renderState: BubbleRenderState
+    let touch: BubbleTouchMotion.Frame
     let phaseMorph: BubblePhaseMorph
     let liquid: BubbleLiquidVisualState?
+    let animationDate: Date?
     let waveClock: BubbleWaveClock
     let renderingPolicy: BubbleRenderingPolicy
 
@@ -155,11 +197,11 @@ private struct BubbleVesselLayers: View {
             waveClock: waveClock,
             phaseMorph: phaseMorph,
             transitionLiquid: liquid,
+            animationDate: animationDate,
             renderingPolicy: renderingPolicy
         )
 
         ZStack {
-            BubbleGroundLayer(driver: driver)
             BubbleGlassBackdrop(phaseMorph: phaseMorph, sphereSize: sphereSize)
             BubbleGlowBackdrop(
                 phaseMorph: phaseMorph,
@@ -167,15 +209,22 @@ private struct BubbleVesselLayers: View {
                 stepBoundaryCueProgress: 0
             )
             .drawingGroup()
-            BubbleLiquidContent(renderState: renderState, driver: driver)
+            BubbleLiquidContent(renderState: renderState, driver: driver, touch: touch)
             // Keep the glass on either side of the liquid independent of its wave clock.
             if colorScheme == .dark {
-                BubbleDarkGlass(driver: driver)
+                BubbleDarkGlass(driver: driver, touch: touch)
             } else {
-                BubbleLightGlass(phaseMorph: phaseMorph, sphereSize: sphereSize)
+                BubbleLightGlass(phaseMorph: phaseMorph, sphereSize: sphereSize, lean: touch.lean)
                     .drawingGroup()
             }
         }
+        .transformEffect(touch.shear)
+        .background {
+            if colorScheme == .dark {
+                BubbleSystemGlass(phaseMorph: phaseMorph, shear: touch.shear)
+            }
+        }
+        .background { BubbleGroundLayer(driver: driver, touch: touch) }
     }
 }
 
@@ -194,6 +243,7 @@ struct BubbleLiquidDriver {
     let waveClock: BubbleWaveClock
     let phaseMorph: BubblePhaseMorph
     let transitionLiquid: BubbleLiquidVisualState?
+    let animationDate: Date?
     let renderingPolicy: BubbleRenderingPolicy
 
     func visuals(at date: Date) -> BubbleLiquidVisualState {
@@ -226,12 +276,14 @@ struct BubbleLiquidTimeline<Content: View>: View {
     @ViewBuilder let content: (BubbleLiquidFrame) -> Content
 
     var body: some View {
-        let animates = driver.renderingPolicy.animatesSurface && driver.transitionLiquid == nil
+        // During touch, settling and morphs the vessel already redraws every frame.
+        // Use its timestamp for both the liquid and the caustic without extra ticks.
+        let animates = driver.renderingPolicy.animatesSurface && driver.animationDate == nil
 
         TimelineView(
             .animation(minimumInterval: BubbleRenderState.visibleAnimationRefreshInterval, paused: !animates)
         ) { context in
-            content(driver.frame(at: animates ? context.date : .now))
+            content(driver.frame(at: driver.animationDate ?? (animates ? context.date : .now)))
         }
     }
 }

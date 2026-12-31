@@ -159,17 +159,24 @@ struct BubbleGlassBackdrop: View {
         .compositingGroup()
         .bubbleGlassShadows(color: phaseMorph.shadow, isDark: isDark)
         .drawingGroup()
-        // Keep system glass outside the drawing group so it can sample the page.
-        .background {
-            if isDark {
-                bubbleShape
-                    .fill(Color.clear)
-                    .glassEffect(.clear, in: bubbleShape)
-                    .opacity(0.22)
-                    .bubbleGlassShadows(color: phaseMorph.shadow, isDark: isDark)
-            }
-        }
         .allowsHitTesting(false)
+    }
+}
+
+/// A transform on the system material itself can widen its silhouette during a drag.
+/// Give it the leaning outline in an untransformed frame so it samples the page in place.
+struct BubbleSystemGlass: View {
+    let phaseMorph: BubblePhaseMorph
+    let shear: CGAffineTransform
+
+    var body: some View {
+        let outline = phaseMorph.shape.transform(shear)
+        outline
+            .fill(Color.clear)
+            .glassEffect(.clear, in: outline)
+            .opacity(0.22)
+            .bubbleGlassShadows(color: phaseMorph.shadow, isDark: true)
+            .allowsHitTesting(false)
     }
 }
 
@@ -183,6 +190,7 @@ private extension View {
 struct BubbleLightGlass: View {
     let phaseMorph: BubblePhaseMorph
     let sphereSize: CGFloat
+    let lean: CGFloat
 
     var body: some View {
         let bubbleShape = phaseMorph.shape
@@ -242,6 +250,7 @@ struct BubbleLightGlass: View {
                 .blur(radius: 9)
                 .rotationEffect(.degrees(profile.upperSpecularRotation))
                 .offset(profile.upperSpecularOffset)
+                .offset(x: -lean * 0.20)
                 .mask(bubbleShape)
 
             Ellipse()
@@ -286,20 +295,23 @@ struct BubbleLightGlass: View {
 /// at the readout cadence, independent of the much faster surface ripples.
 struct BubbleDarkGlass: View {
     let driver: BubbleLiquidDriver
+    let touch: BubbleTouchMotion.Frame
 
     var body: some View {
         let morph = driver.phaseMorph
         let profile = BubbleGlassProfile.profile(for: morph)
         TimelineView(.periodic(from: .now, by: driver.renderState.textRefreshInterval)) { context in
+            let fill = driver.visuals(at: context.date).fillRatio
             Rectangle()
                 .fill(.white)
                 .colorEffect(ShaderLibrary.bubbleGlass(
                     .float2(profile.center),
                     .floatArray(profile.radii),
                     .color(morph.tint),
-                    .float(driver.visuals(at: context.date).fillRatio),
+                    .float(fill),
                     .float(profile.height),
-                    .float(1 - BubbleVessel.innerScale)
+                    .float(1 - BubbleVessel.innerScale),
+                    .float2(Float(-touch.shear.c), Float(touch.surfaceSlope(at: fill)))
                 ))
                 .drawingGroup()
         }

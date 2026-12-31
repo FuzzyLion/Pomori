@@ -17,7 +17,7 @@ float reflection(float angle, float direction, float spread) {
 [[ stitchable ]] half4 bubbleGlass(
     float2 position, half4 source, float2 center,
     device const float *radii, int count,
-    half4 tint, float fill, float height, float wallFraction
+    half4 tint, float fill, float height, float wallFraction, float2 touch
 ) {
     using namespace glass;
     float2 xy = position - center;
@@ -31,6 +31,9 @@ float reflection(float angle, float direction, float spread) {
     float depth = max(0.0, outer) / radius;
 
     // The light from the upper left catches the two edges of the wall separately.
+    // Transform the surface normal by the inverse transpose of the wall shear.
+    // The light stays in the room as the glass leans underneath it.
+    if (touch.x != 0.0) a = atan2(xy.y + touch.x * xy.x, xy.x);
     float key = reflection(a, -2.23, 0.59);
     float crown = reflection(a, -1.62, 0.50);
     float side = reflection(a, -0.36, 0.42);
@@ -63,7 +66,7 @@ float reflection(float angle, float direction, float spread) {
         + opposite * highlight(inner - 3.1, 2.7) * 0.15 + foot * highlight(outer - 0.5, 0.73) * 0.22;
     colored = colored * 1.55 + 0.19 * reflection(a, 0.99, 0.55) * highlight(inner - 7.5, 10.5)
         + 0.09 * far * highlight(inner + 1.4, 1.9);
-    float submerged = xy.y + (fill - 0.5) * height;
+    float submerged = xy.y - touch.y * xy.x + (fill - 0.5) * height;
     colored *= (0.12 + 0.88 * smoothstep(-16.0, 12.0, submerged)) * smoothstep(0.0, 0.19, fill);
 
     float alpha = min(0.97, cool + colored);

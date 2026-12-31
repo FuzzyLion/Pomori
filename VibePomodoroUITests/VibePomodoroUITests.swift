@@ -39,6 +39,34 @@ final class VibePomodoroUITests: XCTestCase {
     }
 
     @MainActor
+    func testDraggingVesselPreservesPausedFocusAndImmersiveMode() {
+        let app = makeCleanApp(arguments: ["--appearance-dark"])
+        app.launch()
+        XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: 8), app.debugDescription)
+        app.buttons["Start"].tap()
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 2))
+        app.buttons["Pause"].tap()
+        let resume = app.buttons["Resume"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 2), app.debugDescription)
+        let center = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.48))
+        center.press(forDuration: 0.1, thenDragTo: center.withOffset(CGVector(dx: -145, dy: 0)))
+        XCTAssertTrue(element(in: app, containing: "Focus, paused").exists)
+        XCTAssertTrue(app.buttons["Reset current step"].exists)
+
+        let focusTab = app.tabBars.buttons["Focus"]
+        XCTAssertTrue(focusTab.exists)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.26)).tap()
+        XCTAssertTrue(waitForElementToDisappear(focusTab, timeout: 2))
+        center.press(forDuration: 0.1, thenDragTo: center.withOffset(CGVector(dx: 145, dy: 0)))
+        XCTAssertFalse(focusTab.exists)
+        center.tap()
+        XCTAssertTrue(focusTab.waitForExistence(timeout: 2))
+        XCTAssertTrue(resume.isHittable)
+        XCTAssertTrue(element(in: app, containing: "Focus, paused").exists)
+        XCTAssertTrue(app.buttons["Reset current step"].exists)
+    }
+
+    @MainActor
     func testFocusChromeFitsAtTheLargestTextSize() throws {
         let app = makeCleanApp(
             arguments: ["--appearance-light", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"],

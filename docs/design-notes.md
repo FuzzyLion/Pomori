@@ -28,7 +28,13 @@ I tried three lighter shades of amber for Focus. Even the palest looked too yell
 
 The countdown is set in Didot Bold. It sits inside the glass as a thin solid, with a lit bevel and a soft shadow on the back wall. Below the surface the liquid tints and bends it. At the waterline that bend is only a small kink, never a second digit.
 
-The surface moves slowly and stops on pause. When the phase changes, every layer of the vessel follows the same timing, so none of them reaches the new shape early. The vessel only fills completely during the last second, because looking full a few seconds early gives the wrong cue.
+The regular waves move slowly and stop on pause. The glass responds to every change in direction. While you drag and as it settles, the glass, the water and the light beneath it move together on each display refresh. If rendering falls behind, the next frame catches up to the motion without stretching the rebound. Once the glass and water settle, the running timer returns to 12 updates a second for the waves. When the phase changes, every layer of the vessel follows the same timing, so none of them reaches the new shape early. The vessel only fills completely during the last second, because looking full a few seconds early gives the wrong cue.
+
+Drag the glass sideways and it leans a little, with its foot planted and the digits upright. A slow pull barely disturbs the liquid. Pull quickly to the right and the water rises along the left wall first. Stop and it washes up the right wall, then settles even if you keep holding the glass. When you let go, the glass springs back before the water comes to rest. This works before Start, while running and on pause, even with the controls hidden. Reduce Motion turns it off.
+
+The light stays above and to the left as the glass leans. The reflection slides along the shoulder and the small patch of light beneath the glass shifts toward the deeper side of the liquid.
+
+A short drag is silent and gives no haptic feedback. Pull farther and there's one soft tap. A quick release can give a lighter tap if enough time has passed since the first. Both follow Settings → Alerts → Haptics. Dragging never plays a sound.
 
 ### Finishing in place
 
@@ -36,7 +42,9 @@ When a session ends, the vessel stays where it is and becomes the summary. The c
 
 FOCUSED, above the total, uses Didot's small capitals. It replaced SF Expanded Heavy caps, which read as a second voice next to the numerals. It's printed flat, because the 3D side striped its thin strokes at that size.
 
-I left duration changes off the vessel. Dragging it could change the time by accident and would make timing and statistics messier. Finish early already covers stopping sooner. If I add extensions later, I'd start with explicit buttons like +5 min.
+I kept Back and Skip on the buttons. I rarely need them during a focus block, and brushing the glass while picking up the phone could cost me the whole round. Dragging the glass never changes the step, the time left or the session record.
+
+Finish early already covers stopping sooner. If I add extensions later, I'd start with explicit buttons like +5 min.
 
 ## Controls
 
@@ -165,6 +173,7 @@ The app icon uses the same three outlines. Nested, they read as a target or an e
 
 ## What isn't done yet
 
+- Before the next release, repeat 20–30 Pause and Resume cycles on a real iPhone and compare the first Resume with later ones. In one iPhone 14 Pro test, Instruments flagged two main-thread microhangs (338 ms and 250 ms) around a single Resume. I didn't notice a hitch while using the app. The cause is still open.
 - On my iPhone 14 Pro I've measured rapid taps and the first automatic switch to a short break in dark mode. I haven't measured heat or battery over a long session. I've listened to the sound styles on it, but I haven't checked sound and haptics after a call or a Bluetooth switch, or whether lock-screen notifications play the chosen style. Performance with a long history isn't measured either.
 - SwiftData and iCloud sync aren't there yet. I want the time accounting and storage settled first, and the migration has to keep the accounting, deduplication and history clearing intact. iCloud would only cover finished sessions and some settings, never a running timer.
 - Send Feedback and Share App are placeholders that say Soon.
