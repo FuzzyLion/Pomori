@@ -173,7 +173,7 @@ The app icon uses the same three outlines. Nested, they read as a target or an e
 
 ## What isn't done yet
 
-- Before the next release, repeat 20–30 Pause and Resume cycles on a real iPhone and compare the first Resume with later ones. In one iPhone 14 Pro test, Instruments flagged two main-thread microhangs (338 ms and 250 ms) around a single Resume. I didn't notice a hitch while using the app. The cause is still open.
+- Instruments once flagged two main-thread microhangs (338 ms and 250 ms) around one Resume on my iPhone 14 Pro. Neither recurred in 25 automated cycles with the glass at rest or 12 more while it sprang back. The first Resume at rest had a shorter hitch (46 ms). The tests called the button action directly, so the original tap is still unexplained.
 - On my iPhone 14 Pro I've measured rapid taps and the first automatic switch to a short break in dark mode. I haven't measured heat or battery over a long session. I've listened to the sound styles on it, but I haven't checked sound and haptics after a call or a Bluetooth switch, or whether lock-screen notifications play the chosen style. Performance with a long history isn't measured either.
 - SwiftData and iCloud sync aren't there yet. I want the time accounting and storage settled first, and the migration has to keep the accounting, deduplication and history clearing intact. iCloud would only cover finished sessions and some settings, never a running timer.
 - Send Feedback and Share App are placeholders that say Soon.

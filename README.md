@@ -1,6 +1,6 @@
 # Pomori
 
-Pomori is an iOS Pomodoro timer I'm building in SwiftUI. The timer is a glass vessel that fills up as time passes. A Live Activity puts the same vessel and countdown on the Lock Screen and in the Dynamic Island. Version 1.2.0 is out as an IPA for [sideloading](#install).
+Pomori is an iOS Pomodoro timer I'm building in SwiftUI. The timer is a glass vessel that fills up as time passes. In version 1.3.0 you can drag it sideways and watch the liquid slosh. A Live Activity puts the same vessel and countdown on the Lock Screen and in the Dynamic Island. The latest IPA is available for [sideloading](#install).
 
 AI agents wrote the code. I do the UI design and the review, and many of the ideas are mine. I read up on SwiftUI along the way. The [design notes](docs/design-notes.md) explain the decisions behind it.
 
